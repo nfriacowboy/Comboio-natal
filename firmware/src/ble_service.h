@@ -25,6 +25,10 @@ class BleService {
     // the LIST transfer; never blocks.
     void loop();
 
+    // LED state reported in STATUS; slice 3 drives the actual LEDs.
+    void setLeds(bool on) { leds_ = on; }
+    bool leds() const { return leds_; }
+
   private:
     static constexpr uint16_t kNoPeer = 0xFFFF;
     static constexpr uint16_t kMinMtu = 23;

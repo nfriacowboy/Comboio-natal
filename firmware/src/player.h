@@ -16,7 +16,8 @@ class Player {
   public:
     Player();
 
-    void begin();
+    // Applies the persisted settings before the first track starts.
+    void begin(uint8_t volume = config::VOLUME_DEFAULT, bool shuffle = false);
     void loop();
 
     // Relists /natal (mp3 names, sorted) and refreshes the cached free space.

@@ -328,7 +328,7 @@ void BleService::execute(const protocol::Command &command) {
         startList();
         break;
     case protocol::CmdType::Leds:
-        leds_ = command.value != 0;
+        setLeds(command.value != 0);
         break;
     case protocol::CmdType::Shuffle:
         player_.setShuffle(command.value != 0);

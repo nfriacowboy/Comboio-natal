@@ -5,11 +5,13 @@
 #include "ble_service.h"
 #include "config.h"
 #include "player.h"
+#include "settings.h"
 
 namespace {
 
 Player player;
 BleService ble(player);
+Settings settings;
 
 #ifdef COMBOIO_SERIAL_DEBUG
 void handleSerial() {
@@ -53,7 +55,9 @@ void setup() {
     Serial.begin(config::SERIAL_BAUD);
     rgbLedWrite(config::RGB_LED_PIN, 0, 0, 0); // keep the on-board WS2812 off
     Serial.println("Comboio de Natal - boot");
-    player.begin();
+    settings.begin();
+    player.begin(settings.volume(), settings.shuffle());
+    ble.setLeds(settings.leds());
     ble.begin();
 }
 
@@ -61,6 +65,8 @@ void loop() {
     // No delay(): the main loop must never block.
     player.loop();
     ble.loop();
+    settings.update(player.volume(), player.shuffle(), ble.leds());
+    settings.loop();
 #ifdef COMBOIO_SERIAL_DEBUG
     handleSerial();
 #endif

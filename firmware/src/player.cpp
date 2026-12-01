@@ -13,7 +13,10 @@ Player *Player::instance_ = nullptr;
 
 Player::Player() : playlist_(config::MAX_TRACKS, config::MAX_NAME_LEN) {}
 
-void Player::begin() {
+void Player::begin(uint8_t volume, bool shuffle) {
+    volume_ = volume < config::VOLUME_MIN   ? config::VOLUME_MIN
+              : volume > config::VOLUME_MAX ? config::VOLUME_MAX
+                                            : volume;
     SPI.begin(config::SD_SCK_PIN, config::SD_MISO_PIN, config::SD_MOSI_PIN,
               config::SD_CS_PIN);
     sdReady_ = SD.begin(config::SD_CS_PIN, SPI, kSdFrequencyHz);
@@ -22,11 +25,14 @@ void Player::begin() {
     }
 
     audio_.setPinout(config::I2S_BCLK_PIN, config::I2S_LRC_PIN, config::I2S_DOUT_PIN);
-    audio_.setVolume(config::VOLUME_DEFAULT);
+    audio_.setVolume(volume_);
     instance_ = this;
     Audio::audio_info_callback = &Player::onAudioInfo;
 
     rescan();
+    if (shuffle) {
+        playlist_.setShuffle(true, esp_random());
+    }
     if (trackCount() > 0) {
         playlist_.select(0);
         startCurrentWithRetries();
