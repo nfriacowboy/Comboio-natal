@@ -2,13 +2,16 @@
 // Wiring of the modules only (see docs/SPEC.md).
 #include <Arduino.h>
 
+#include "ble_service.h"
 #include "config.h"
 #include "player.h"
 
 namespace {
 
 Player player;
+BleService ble(player);
 
+#ifdef COMBOIO_SERIAL_DEBUG
 void handleSerial() {
     while (Serial.available() > 0) {
         switch (Serial.read()) {
@@ -42,6 +45,7 @@ void handleSerial() {
         }
     }
 }
+#endif
 
 } // namespace
 
@@ -50,10 +54,14 @@ void setup() {
     rgbLedWrite(config::RGB_LED_PIN, 0, 0, 0); // keep the on-board WS2812 off
     Serial.println("Comboio de Natal - boot");
     player.begin();
+    ble.begin();
 }
 
 void loop() {
     // No delay(): the main loop must never block.
     player.loop();
+    ble.loop();
+#ifdef COMBOIO_SERIAL_DEBUG
     handleSerial();
+#endif
 }

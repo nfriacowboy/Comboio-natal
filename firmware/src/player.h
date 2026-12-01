@@ -46,6 +46,10 @@ class Player {
     // True once after any change of index, playing, volume, shuffle or count.
     bool takeChanged();
 
+    // "decode" after one full pass of the list with no track that plays;
+    // nullptr when there is none. Cleared once a track plays fine again.
+    const char *takeError();
+
   private:
     static void onAudioInfo(Audio::msg_t msg);
     static Player *instance_;
@@ -54,6 +58,7 @@ class Player {
     // gives up after trackCount() attempts (stays paused).
     bool startCurrentWithRetries();
     bool startTrack(int index);
+    void stopWithDecodeError();
     void refreshFreeSpace();
     void markChanged();
     void logState() const;
@@ -69,4 +74,10 @@ class Player {
     uint64_t freeBytes_ = 0;
     // Set by the audio info callback (evt_eof), acted on in loop().
     volatile bool eofPending_ = false;
+    // Decode-failure bookkeeping (SPEC: stop paused after one failing pass).
+    const char *error_ = nullptr;
+    uint16_t consecutiveFailures_ = 0;
+    // Timed grace: only a track that keeps running resets the failure count.
+    uint32_t startedMs_ = 0;
+    bool startPending_ = false;
 };

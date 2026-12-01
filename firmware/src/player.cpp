@@ -5,6 +5,7 @@
 namespace {
 
 constexpr uint32_t kSdFrequencyHz = 10000000; // 10 MHz: plenty for mp3, tolerant of wiring
+constexpr uint32_t kDecodeGraceMs = 2000;     // a track that runs this long is fine
 
 } // namespace
 
@@ -40,12 +41,27 @@ void Player::loop() {
         next();
         return;
     }
+    if (!playing_ || !loaded_) {
+        return;
+    }
+    if (audio_.isRunning()) {
+        if (startPending_ && millis() - startedMs_ >= kDecodeGraceMs) {
+            // The track kept running well past the start: the list works again.
+            startPending_ = false;
+            consecutiveFailures_ = 0;
+            error_ = nullptr;
+        }
+        return;
+    }
     // Decoder stopped without an EOF event (corrupt file, read error).
     // A paused player has playing_ == false, so pause does not land here.
-    if (playing_ && loaded_ && !audio_.isRunning()) {
-        Serial.println("[player] decoder stopped unexpectedly");
-        next();
+    Serial.println("[player] decoder stopped unexpectedly");
+    ++consecutiveFailures_;
+    if (playlist_.empty() || consecutiveFailures_ >= playlist_.size()) {
+        stopWithDecodeError();
+        return;
     }
+    next();
 }
 
 void Player::rescan() {
@@ -55,6 +71,10 @@ void Player::rescan() {
     }
     loaded_ = false;
     playing_ = false;
+    error_ = nullptr;
+    consecutiveFailures_ = 0;
+    startPending_ = false;
+    startedMs_ = 0;
 
     if (!sdReady_) {
         sdReady_ = SD.begin(config::SD_CS_PIN, SPI, kSdFrequencyHz);
@@ -90,6 +110,7 @@ void Player::play() {
     if (playlist_.empty() || playing_) {
         return;
     }
+    error_ = nullptr;
     if (loaded_ && audio_.pauseResume()) {
         playing_ = true;
         markChanged();
@@ -121,6 +142,7 @@ int Player::next() {
     if (playlist_.empty()) {
         return -1;
     }
+    error_ = nullptr;
     playlist_.next();
     startCurrentWithRetries();
     return playlist_.current();
@@ -130,6 +152,7 @@ int Player::prev() {
     if (playlist_.empty()) {
         return -1;
     }
+    error_ = nullptr;
     playlist_.prev();
     startCurrentWithRetries();
     return playlist_.current();
@@ -139,6 +162,7 @@ bool Player::playIndex(size_t index) {
     if (!playlist_.select(index)) {
         return false;
     }
+    error_ = nullptr;
     loaded_ = false;
     startCurrentWithRetries();
     return true;
@@ -170,6 +194,12 @@ bool Player::takeChanged() {
     return changed;
 }
 
+const char *Player::takeError() {
+    const char *error = error_;
+    error_ = nullptr;
+    return error;
+}
+
 std::string Player::trackName() const {
     const int idx = playlist_.current();
     return idx < 0 ? std::string() : playlist_.name(static_cast<size_t>(idx));
@@ -192,15 +222,31 @@ bool Player::startCurrentWithRetries() {
         if (startTrack(playlist_.current())) {
             loaded_ = true;
             playing_ = true;
+            startedMs_ = millis();
+            startPending_ = true;
             markChanged();
             return true;
         }
+        ++consecutiveFailures_;
         playlist_.next(); // skip the unplayable file
     }
     loaded_ = false;
     playing_ = false;
+    error_ = "decode";
     markChanged();
     return false;
+}
+
+void Player::stopWithDecodeError() {
+    if (playing_ || loaded_ || audio_.isRunning()) {
+        audio_.stopSong();
+    }
+    loaded_ = false;
+    playing_ = false;
+    startPending_ = false;
+    error_ = "decode";
+    Serial.println("[player] no playable track, stopped");
+    markChanged();
 }
 
 bool Player::startTrack(int index) {
