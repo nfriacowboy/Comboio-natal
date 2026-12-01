@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Comboio de Natal">
+  <rect width="512" height="512" fill="#07231b"/>
+  <path fill="#ffd166" d="M256 87 L283.6 167 L368.2 168.5 L300.7 219.5 L325.4 300.5 L256 252 L186.6 300.5 L211.3 219.5 L143.8 168.5 L228.4 167 Z"/>
+  <rect x="196" y="310" width="16" height="30" rx="4" fill="#a3231b"/>
+  <rect x="186" y="338" width="140" height="62" rx="12" fill="#a3231b"/>
+  <rect x="304" y="316" width="30" height="84" rx="7" fill="#a3231b"/>
+  <rect x="200" y="350" width="40" height="28" rx="6" fill="#07231b"/>
+  <rect x="252" y="350" width="40" height="28" rx="6" fill="#07231b"/>
+  <circle cx="214" cy="406" r="16" fill="#f7f3e8"/>
+  <circle cx="296" cy="406" r="16" fill="#f7f3e8"/>
+  <rect x="156" y="430" width="200" height="6" rx="3" fill="#ffd166" opacity="0.6"/>
+</svg>

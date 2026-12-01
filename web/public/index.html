@@ -1,0 +1,1550 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#07231b">
+  <meta name="description" content="Controlo do Comboio de Natal: reprodução, volume, LEDs e envio de faixas por Wi-Fi.">
+  <title>Comboio de Natal — Controlo</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #07231b;
+      --panel: #0e352a;
+      --panel-raised: #124334;
+      --line: #2b5a49;
+      --text: #f7f3e8;
+      --muted: #c2d2c7;
+      --gold: #ffd166;
+      --gold-soft: #ffe6a7;
+      --red: #a3231b;
+      --red-strong: #7f1a14;
+      --danger: #ffb4a8;
+      --ok: #8fe3b0;
+      --shadow: 0 8px 24px rgb(0 0 0 / 35%);
+      --radius: 16px;
+      --focus: 3px solid var(--gold);
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      min-height: 100dvh;
+      background:
+        radial-gradient(circle at 15% -10%, #13513d 0%, transparent 45%),
+        radial-gradient(circle at 100% 0%, #123f32 0%, transparent 40%),
+        var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-size: 1rem;
+      line-height: 1.5;
+      padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+    }
+
+    .wrap {
+      width: min(100% - 1.5rem, 44rem);
+      margin: 0 auto;
+      padding: 1rem 0 2.5rem;
+    }
+
+    header.hero {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.5rem 0 1rem;
+    }
+
+    .logo {
+      width: 3rem;
+      height: 3rem;
+      flex: none;
+      color: var(--gold);
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(1.35rem, 5.5vw, 1.9rem);
+      line-height: 1.15;
+      letter-spacing: 0.01em;
+    }
+
+    .tagline {
+      margin: 0.15rem 0 0;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    main {
+      display: grid;
+      gap: 0.9rem;
+    }
+
+    .card {
+      background: linear-gradient(180deg, var(--panel-raised), var(--panel));
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 1rem;
+    }
+
+    .card h2 {
+      margin: 0;
+      font-size: 1.05rem;
+      letter-spacing: 0.02em;
+    }
+
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.25rem 0.7rem;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: #0a2a21;
+      color: var(--muted);
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+
+    .badge::before {
+      content: "";
+      width: 0.55rem;
+      height: 0.55rem;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .badge[data-state="connected"] {
+      color: var(--ok);
+      border-color: #2f6b4f;
+    }
+
+    .badge[data-state="connecting"] {
+      color: var(--gold);
+      border-color: #6f5a22;
+    }
+
+    .badge[data-state="error"] {
+      color: var(--danger);
+      border-color: #7a3a33;
+    }
+
+    .messages {
+      min-height: 1.6em;
+      margin: 0.7rem 0 0;
+      color: var(--muted);
+      font-size: 0.95rem;
+      overflow-wrap: anywhere;
+    }
+
+    .messages[data-level="error"] {
+      color: var(--danger);
+    }
+
+    .messages[data-level="ok"] {
+      color: var(--ok);
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.55rem;
+      margin-top: 0.75rem;
+    }
+
+    button {
+      font: inherit;
+      color: inherit;
+      min-height: 2.75rem;
+      border-radius: 0.75rem;
+      border: 1px solid var(--line);
+      background: #153c30;
+      padding: 0.55rem 1rem;
+      cursor: pointer;
+      transition: background-color 120ms ease, border-color 120ms ease, transform 120ms ease;
+    }
+
+    button:hover:not(:disabled) {
+      background: #1a4b3b;
+    }
+
+    button:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+      opacity: 0.45;
+    }
+
+    button.primary {
+      background: var(--red);
+      border-color: #c4473c;
+      color: #fff8ec;
+      font-weight: 650;
+    }
+
+    button.primary:hover:not(:disabled) {
+      background: var(--red-strong);
+    }
+
+    button.secondary {
+      background: transparent;
+      color: var(--gold-soft);
+      border-color: #5d6f52;
+    }
+
+    button.secondary:hover:not(:disabled) {
+      background: #173f32;
+    }
+
+    :focus-visible {
+      outline: var(--focus);
+      outline-offset: 2px;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    .field {
+      display: grid;
+      gap: 0.35rem;
+      margin-top: 0.85rem;
+    }
+
+    .field label,
+    .field-label {
+      font-weight: 600;
+      color: var(--gold-soft);
+      font-size: 0.95rem;
+    }
+
+    input[type="text"],
+    input[type="password"] {
+      width: 100%;
+      min-height: 2.75rem;
+      border-radius: 0.7rem;
+      border: 1px solid var(--line);
+      background: #08281f;
+      color: var(--text);
+      font: inherit;
+      padding: 0.55rem 0.75rem;
+    }
+
+    input[type="text"]:focus-visible,
+    input[type="password"]:focus-visible,
+    input[type="range"]:focus-visible,
+    input[type="file"]:focus-visible {
+      outline: var(--focus);
+      outline-offset: 2px;
+    }
+
+    input[type="file"] {
+      width: 100%;
+      color: var(--muted);
+      font: inherit;
+      padding: 0.35rem 0;
+    }
+
+    input[type="file"]::file-selector-button {
+      font: inherit;
+      color: var(--text);
+      background: #153c30;
+      border: 1px solid var(--line);
+      border-radius: 0.7rem;
+      padding: 0.5rem 0.85rem;
+      margin-right: 0.6rem;
+      cursor: pointer;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--gold);
+      min-height: 2.75rem;
+    }
+
+    .now {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin: 0.85rem 0 0.25rem;
+    }
+
+    #now-playing {
+      font-size: 1.15rem;
+      font-weight: 700;
+      overflow-wrap: anywhere;
+    }
+
+    .muted {
+      color: var(--muted);
+    }
+
+    .transport {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.55rem;
+      margin-top: 0.6rem;
+    }
+
+    .transport button {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.2rem;
+      min-height: 4.1rem;
+      padding: 0.5rem 0.25rem;
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+
+    .transport button svg {
+      width: 1.6rem;
+      height: 1.6rem;
+    }
+
+    .transport button#play {
+      background: var(--red);
+      border-color: #c4473c;
+      color: #fff8ec;
+    }
+
+    .transport button#play:hover:not(:disabled) {
+      background: var(--red-strong);
+    }
+
+    .switches {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.55rem;
+      margin-top: 0.75rem;
+    }
+
+    .switch {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.6rem;
+      min-height: 2.75rem;
+      padding: 0.4rem 0.7rem;
+      border: 1px solid var(--line);
+      border-radius: 0.75rem;
+      background: #0a2a21;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .switch input {
+      appearance: none;
+      flex: none;
+      width: 3.1rem;
+      height: 1.75rem;
+      margin: 0;
+      border-radius: 999px;
+      background: #3c5c4f;
+      border: 1px solid #4d6f60;
+      position: relative;
+      cursor: pointer;
+      transition: background-color 120ms ease;
+    }
+
+    .switch input::before {
+      content: "";
+      position: absolute;
+      top: 0.18rem;
+      left: 0.18rem;
+      width: 1.28rem;
+      height: 1.28rem;
+      border-radius: 50%;
+      background: #f7f3e8;
+      transition: transform 120ms ease;
+    }
+
+    .switch input:checked {
+      background: #8a5a12;
+      border-color: var(--gold);
+    }
+
+    .switch input:checked::before {
+      transform: translateX(1.33rem);
+      background: var(--gold);
+    }
+
+    .switch input:focus-visible {
+      outline: var(--focus);
+      outline-offset: 2px;
+    }
+
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 0.4rem 0.9rem;
+      margin: 0.9rem 0 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .note {
+      margin: 0.6rem 0 0;
+      color: var(--muted);
+      font-size: 0.9rem;
+      overflow-wrap: anywhere;
+    }
+
+    .tracks {
+      list-style: none;
+      display: grid;
+      gap: 0.35rem;
+      margin: 0.75rem 0 0;
+      padding: 0;
+      max-height: 21rem;
+      overflow-y: auto;
+    }
+
+    .tracks li {
+      margin: 0;
+    }
+
+    .track {
+      display: flex;
+      align-items: center;
+      gap: 0.7rem;
+      width: 100%;
+      min-height: 2.85rem;
+      text-align: left;
+      background: #0a2a21;
+      border-color: transparent;
+      padding: 0.45rem 0.7rem;
+    }
+
+    .track:hover:not(:disabled) {
+      background: #123b2e;
+    }
+
+    .track .track-index {
+      flex: none;
+      min-width: 1.7rem;
+      color: var(--gold-soft);
+      font-variant-numeric: tabular-nums;
+      font-weight: 700;
+      font-size: 0.85rem;
+    }
+
+    .track .track-name {
+      overflow-wrap: anywhere;
+    }
+
+    .track[aria-current="true"] {
+      background: rgb(255 209 102 / 14%);
+      border-color: #8a6a1b;
+      box-shadow: inset 4px 0 0 var(--gold);
+      font-weight: 700;
+    }
+
+    .empty {
+      margin: 0.75rem 0 0;
+      color: var(--muted);
+    }
+
+    details.card summary {
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 1.05rem;
+      min-height: 2.75rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    details.card summary::before {
+      content: "+";
+      display: inline-grid;
+      place-items: center;
+      width: 1.4rem;
+      height: 1.4rem;
+      border-radius: 50%;
+      border: 1px solid var(--line);
+      color: var(--gold);
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    details.card[open] summary::before {
+      content: "−";
+    }
+
+    details.card summary:focus-visible {
+      outline: var(--focus);
+      outline-offset: 2px;
+      border-radius: 0.4rem;
+    }
+
+    .details-body {
+      margin-top: 0.4rem;
+    }
+
+    .progress-wrap {
+      margin-top: 0.9rem;
+    }
+
+    progress {
+      width: 100%;
+      height: 0.8rem;
+      accent-color: var(--gold);
+    }
+
+    footer {
+      margin-top: 1.4rem;
+      color: var(--muted);
+      font-size: 0.82rem;
+      text-align: center;
+      overflow-wrap: anywhere;
+    }
+
+    @media (min-width: 40rem) {
+      .wrap {
+        padding-top: 1.6rem;
+      }
+
+      main {
+        grid-template-columns: 1fr 1fr;
+        align-items: start;
+      }
+
+      .card.wide {
+        grid-column: 1 / -1;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="hero">
+      <svg class="logo" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+        <path fill="currentColor" d="M47 6l2.1 5.2 5.6.5-4.2 3.7 1.3 5.5L47 17.9l-4.8 3 1.3-5.5-4.2-3.7 5.6-.5z"/>
+        <rect x="8" y="56" width="44" height="2.5" rx="1.25" fill="currentColor" opacity="0.6"/>
+        <rect x="10" y="34" width="32" height="16" rx="4" fill="currentColor"/>
+        <rect x="46" y="30" width="7" height="11" rx="2" fill="currentColor" opacity="0.8"/>
+        <rect x="15" y="38" width="9" height="7" rx="1.5" fill="#07231b"/>
+        <rect x="28" y="38" width="9" height="7" rx="1.5" fill="#07231b"/>
+        <circle cx="18" cy="32" r="3" fill="currentColor" opacity="0.8"/>
+        <circle cx="36" cy="32" r="3" fill="currentColor" opacity="0.8"/>
+        <circle cx="18" cy="52" r="4" fill="currentColor"/>
+        <circle cx="34" cy="52" r="4" fill="currentColor"/>
+      </svg>
+      <div>
+        <h1>Comboio de Natal</h1>
+        <p class="tagline">Música, luzes e faixas no comboio.</p>
+      </div>
+    </header>
+
+    <main>
+      <section class="card wide" aria-labelledby="connection-title">
+        <div class="row">
+          <h2 id="connection-title">Comboio</h2>
+          <span id="connection" class="badge" data-state="off">Desligado</span>
+        </div>
+        <p id="messages" class="messages" role="status" aria-live="polite"></p>
+        <div class="actions">
+          <button id="connect" type="button" class="primary">Ligar ao comboio</button>
+          <button id="reconnect" type="button" class="secondary" hidden>Religar</button>
+          <button id="disconnect" type="button" class="secondary" hidden>Desligar</button>
+        </div>
+        <p class="note">É preciso o Chrome no Android e uma ligação HTTPS. O iPhone não suporta Web Bluetooth.</p>
+      </section>
+
+      <section class="card" aria-labelledby="player-title">
+        <h2 id="player-title">Reprodução</h2>
+        <p class="now">
+          <span id="now-playing">Sem faixa</span>
+          <span id="track-position" class="muted"></span>
+        </p>
+        <div class="transport">
+          <button id="prev" type="button" aria-label="Faixa anterior">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M6 5h2v14H6zM20 5v14l-10-7z"/></svg>
+            <span>Anterior</span>
+          </button>
+          <button id="play" type="button" aria-label="Reproduzir">
+            <svg id="play-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 5v14l11-7z"/></svg>
+            <svg id="pause-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" hidden><path fill="currentColor" d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>
+            <span id="play-label">Reproduzir</span>
+          </button>
+          <button id="next" type="button" aria-label="Faixa seguinte">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M16 5h2v14h-2zM4 5v14l10-7z"/></svg>
+            <span>Seguinte</span>
+          </button>
+        </div>
+        <div class="field">
+          <label for="volume">Volume <output id="volume-value" for="volume">10</output></label>
+          <input id="volume" type="range" min="0" max="21" step="1" value="10">
+        </div>
+        <div class="switches">
+          <label class="switch" for="leds"><span>Luzes LED</span><input id="leds" type="checkbox" role="switch"></label>
+          <label class="switch" for="shuffle"><span>Aleatório</span><input id="shuffle" type="checkbox" role="switch"></label>
+        </div>
+        <p class="meta">
+          <span>Espaço livre: <strong id="free-space">—</strong></span>
+          <span id="wifi-state">Wi-Fi desligado</span>
+        </p>
+        <p id="wifi-note" class="note" hidden>Wi-Fi ligado: a reprodução fica pausada até o Wi-Fi desligar.</p>
+      </section>
+
+      <section class="card" aria-labelledby="tracks-title">
+        <h2 id="tracks-title">Faixas</h2>
+        <ol id="track-list" class="tracks" aria-labelledby="tracks-title">
+          <li class="empty">Sem faixas. Ligue-se ao comboio para ler o cartão.</li>
+        </ol>
+      </section>
+
+      <details class="card wide" id="settings">
+        <summary>Configuração Wi-Fi</summary>
+        <div class="details-body">
+          <p class="note">Os dados são enviados uma única vez para o comboio e não ficam guardados nesta página.</p>
+          <div class="field">
+            <label for="ssid">Nome da rede (SSID)</label>
+            <input id="ssid" type="text" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false">
+          </div>
+          <div class="field">
+            <label for="wifi-password">Palavra-passe</label>
+            <input id="wifi-password" type="password" autocomplete="off" autocapitalize="none" spellcheck="false">
+          </div>
+          <div class="actions">
+            <button id="wifi-send" type="button" class="primary">Enviar ao comboio</button>
+          </div>
+          <p class="note">Depois use «Enviar uma faixa»: o comboio liga-se sozinho à rede e volta a desligar no fim.</p>
+        </div>
+      </details>
+
+      <section class="card wide" aria-labelledby="upload-title">
+        <h2 id="upload-title">Enviar uma faixa</h2>
+        <div class="field">
+          <label for="file">Ficheiro .mp3</label>
+          <input id="file" type="file" accept=".mp3,audio/mpeg">
+        </div>
+        <p id="file-note" class="note"></p>
+        <div class="actions">
+          <button id="use-suggestion" type="button" class="secondary" hidden>Usar o nome sugerido «<span id="suggestion-name"></span>»</button>
+        </div>
+        <div class="actions">
+          <button id="upload-button" type="button" class="primary" disabled>Enviar para o comboio</button>
+        </div>
+        <div class="progress-wrap">
+          <progress id="upload-progress" max="100" value="0">0%</progress>
+          <p id="upload-text" class="note"></p>
+        </div>
+        <p class="note">O nome tem de ter 5 a 63 caracteres: letras, números, ponto, hífen ou underscore, e terminar em .mp3.</p>
+      </section>
+    </main>
+
+    <footer>Comboio de Natal • página sem pedidos externos • Web Bluetooth no Chrome para Android por HTTPS</footer>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const SERVICE = "f5d4320f-2e2d-456a-b948-2f860416cece";
+      const CMD = "55fe7a8f-3225-404b-9042-4785388dbf4d";
+      const WIFICFG = "74b8320a-8ccf-4577-a11b-d74ba4986c50";
+      const STATUS = "9ff0d689-cdc0-4289-b1ed-0b12edd49ed8";
+      const LIST = "d51867ce-93ff-445b-9425-d51a0d7f4550";
+
+      const OP_TIMEOUT_MS = 10000;
+      const SPACE_TIMEOUT_MS = 5000;
+      const WIFI_TIMEOUT_MS = 25000;
+      const WS_OPEN_TIMEOUT_MS = 8000;
+      const WS_DONE_GRACE_MS = 5000;
+      const UPLOAD_TIMEOUT_MS = 5 * 60 * 1000;
+      const RECONNECT_LIMIT = 5;
+      const FREE_SPACE_MARGIN = 5 * 1024 * 1024;
+
+      const STATUS_ERRORS = {
+        unknown: "O comboio não reconheceu o comando.",
+        format: "O comando foi enviado com um formato inválido.",
+        range: "O valor enviado está fora do intervalo permitido.",
+        wificfg: "Os dados de Wi-Fi são inválidos. Verifique o SSID (1–32 bytes) e a palavra-passe (0 ou 8–63 bytes).",
+        nocfg: "Não há rede Wi-Fi guardada no comboio. Abra «Configuração Wi-Fi» e envie os dados primeiro.",
+        wifi: "O comboio não conseguiu ligar-se à rede Wi-Fi. Verifique o SSID e a palavra-passe.",
+        decode: "O comboio não conseguiu reproduzir nenhuma faixa do cartão.",
+      };
+
+      const el = {
+        connection: document.getElementById("connection"),
+        messages: document.getElementById("messages"),
+        connect: document.getElementById("connect"),
+        reconnect: document.getElementById("reconnect"),
+        disconnect: document.getElementById("disconnect"),
+        nowPlaying: document.getElementById("now-playing"),
+        trackPosition: document.getElementById("track-position"),
+        prev: document.getElementById("prev"),
+        play: document.getElementById("play"),
+        playIcon: document.getElementById("play-icon"),
+        pauseIcon: document.getElementById("pause-icon"),
+        playLabel: document.getElementById("play-label"),
+        next: document.getElementById("next"),
+        volume: document.getElementById("volume"),
+        volumeValue: document.getElementById("volume-value"),
+        leds: document.getElementById("leds"),
+        shuffle: document.getElementById("shuffle"),
+        freeSpace: document.getElementById("free-space"),
+        wifiState: document.getElementById("wifi-state"),
+        wifiNote: document.getElementById("wifi-note"),
+        trackList: document.getElementById("track-list"),
+        settings: document.getElementById("settings"),
+        ssid: document.getElementById("ssid"),
+        password: document.getElementById("wifi-password"),
+        wifiSend: document.getElementById("wifi-send"),
+        file: document.getElementById("file"),
+        fileNote: document.getElementById("file-note"),
+        useSuggestion: document.getElementById("use-suggestion"),
+        suggestionName: document.getElementById("suggestion-name"),
+        uploadButton: document.getElementById("upload-button"),
+        progress: document.getElementById("upload-progress"),
+        uploadText: document.getElementById("upload-text"),
+      };
+
+      const encoder = new TextEncoder();
+      const decoder = new TextDecoder("utf-8");
+      const numberPt = new Intl.NumberFormat("pt-PT", {
+        maximumFractionDigits: 1,
+        minimumFractionDigits: 0,
+      });
+
+      const state = {
+        device: null,
+        server: null,
+        chars: { cmd: null, wificfg: null, status: null, list: null },
+        queue: Promise.resolve(),
+        connected: false,
+        connecting: false,
+        manualDisconnect: false,
+        reconnectAttempts: 0,
+        reconnectTimer: null,
+        status: null,
+        statusWaiters: [],
+        tracks: [],
+        listAccum: [],
+        upload: { file: null, suggested: null, running: false },
+        volumeTimer: null,
+        wifiAttempted: false,
+      };
+
+      class UserFacingError extends Error {}
+
+      function setMessage(text, level = "info") {
+        el.messages.textContent = text;
+        el.messages.dataset.level = level;
+      }
+
+      function setConnection(text, mode) {
+        el.connection.textContent = text;
+        el.connection.dataset.state = mode;
+      }
+
+      function formatBytes(bytes) {
+        if (typeof bytes !== "number" || !Number.isFinite(bytes) || bytes < 0) return "—";
+        if (bytes >= 1024 ** 3) return `${numberPt.format(bytes / 1024 ** 3)} GB`;
+        return `${numberPt.format(bytes / 1024 ** 2)} MB`;
+      }
+
+      function isValidUploadName(name) {
+        if (typeof name !== "string" || name.length < 5 || name.length > 63) return false;
+        if (!/^[A-Za-z0-9_.-]+$/.test(name)) return false;
+        if (name.startsWith(".") || name.includes("..")) return false;
+        return /\.mp3$/i.test(name);
+      }
+
+      function sanitiseName(raw) {
+        let name = String(raw || "").replace(/^.*[\\/]/, "");
+        name = name.replace(/[^A-Za-z0-9_.-]/g, "_");
+        name = name.replace(/^\.+/, "");
+        name = name.replace(/\.{2,}/g, ".");
+        if (!/\.mp3$/i.test(name)) {
+          const dot = name.lastIndexOf(".");
+          name = `${dot > 0 ? name.slice(0, dot) : name}.mp3`;
+        }
+        if (name.length < 5) name = `${name.slice(0, 1)}_${name.slice(1)}`;
+        if (name.length > 63) {
+          const stem = name.slice(0, -4);
+          name = `${stem.slice(0, 59)}.mp3`;
+        }
+        return isValidUploadName(name) ? name : "";
+      }
+
+      function withTimeout(promise, ms, label) {
+        return new Promise((resolve, reject) => {
+          const timer = setTimeout(() => reject(new Error(`timeout:${label}`)), ms);
+          promise.then(
+            (value) => {
+              clearTimeout(timer);
+              resolve(value);
+            },
+            (error) => {
+              clearTimeout(timer);
+              reject(error);
+            },
+          );
+        });
+      }
+
+      // Web Bluetooth rejects overlapping GATT requests, so every operation
+      // goes through this single promise chain.
+      function gatt(label, run) {
+        const operation = state.queue.then(() =>
+          withTimeout(Promise.resolve().then(run), OP_TIMEOUT_MS, label),
+        );
+        state.queue = operation.catch(() => {});
+        return operation;
+      }
+
+      function statusWaiter(predicate, timeoutMs, label) {
+        return new Promise((resolve, reject) => {
+          const waiter = {
+            predicate,
+            timer: setTimeout(() => {
+              state.statusWaiters = state.statusWaiters.filter((item) => item !== waiter);
+              reject(new UserFacingError(label));
+            }, timeoutMs),
+            resolve,
+            reject,
+          };
+          state.statusWaiters.push(waiter);
+        });
+      }
+
+      function notifyWaiters(status) {
+        for (const waiter of [...state.statusWaiters]) {
+          let matches = false;
+          try {
+            matches = waiter.predicate(status);
+          } catch {
+            matches = false;
+          }
+          if (!matches) continue;
+          clearTimeout(waiter.timer);
+          state.statusWaiters = state.statusWaiters.filter((item) => item !== waiter);
+          waiter.resolve(status);
+        }
+      }
+
+      function onStatusChanged(event) {
+        let raw;
+        try {
+          raw = JSON.parse(decoder.decode(event.target.value));
+        } catch {
+          return;
+        }
+        if (!raw || typeof raw !== "object" || Array.isArray(raw)) return;
+
+        const status = {
+          i: Number.isInteger(raw.i) ? raw.i : -1,
+          t: typeof raw.t === "string" ? raw.t : "",
+          p: raw.p === 1 || raw.p === true,
+          v: Number.isInteger(raw.v) ? raw.v : null,
+          leds: raw.leds === 1 || raw.leds === true,
+          sh: raw.sh === 1 || raw.sh === true,
+          wifi: Number.isInteger(raw.wifi) ? raw.wifi : 0,
+          free: Number.isFinite(raw.free) ? raw.free : null,
+          ip: typeof raw.ip === "string" ? raw.ip : "",
+          err: typeof raw.err === "string" ? raw.err : "",
+        };
+
+        state.status = status;
+        applyStatus(status);
+        if (status.err) {
+          setMessage(STATUS_ERRORS[status.err] || "O comboio reportou um erro.", "error");
+        }
+        notifyWaiters(status);
+      }
+
+      function applyStatus(status) {
+        el.nowPlaying.textContent = status.t || "Sem faixa";
+        el.trackPosition.textContent = status.i >= 0 ? `Faixa ${status.i + 1}` : "";
+        el.playIcon.hidden = status.p;
+        el.pauseIcon.hidden = !status.p;
+        el.playLabel.textContent = status.p ? "Pausa" : "Reproduzir";
+        el.play.setAttribute("aria-label", status.p ? "Pausa" : "Reproduzir");
+
+        if (document.activeElement !== el.volume && status.v !== null) {
+          el.volume.value = String(status.v);
+        }
+        el.volumeValue.textContent = el.volume.value;
+
+        el.leds.checked = status.leds;
+        el.shuffle.checked = status.sh;
+        el.freeSpace.textContent = formatBytes(status.free);
+
+        el.wifiState.textContent =
+          status.wifi === 2
+            ? `Wi-Fi ligado${status.ip ? ` (${status.ip})` : ""}`
+            : status.wifi === 1
+              ? "Wi-Fi a ligar…"
+              : "Wi-Fi desligado";
+        el.wifiNote.hidden = status.wifi === 0;
+
+        markCurrentTrack();
+        refreshControls();
+      }
+
+      function markCurrentTrack() {
+        const current = state.status ? state.status.i : -1;
+        for (const button of el.trackList.querySelectorAll("button.track")) {
+          const index = Number(button.dataset.index);
+          if (index === current) {
+            button.setAttribute("aria-current", "true");
+          } else {
+            button.removeAttribute("aria-current");
+          }
+        }
+      }
+
+      function renderTracks() {
+        el.trackList.replaceChildren();
+        if (state.tracks.length === 0) {
+          const item = document.createElement("li");
+          item.className = "empty";
+          item.textContent = "Sem faixas no cartão.";
+          el.trackList.append(item);
+        } else {
+          for (const track of state.tracks) {
+            const item = document.createElement("li");
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "track";
+            button.dataset.index = String(track.index);
+
+            const index = document.createElement("span");
+            index.className = "track-index";
+            index.textContent = String(track.index + 1);
+
+            const name = document.createElement("span");
+            name.className = "track-name";
+            name.textContent = track.name;
+
+            button.append(index, name);
+            button.addEventListener("click", () => {
+              command(`PLAYIDX:${track.index}`);
+            });
+            item.append(button);
+            el.trackList.append(item);
+          }
+        }
+        el.trackList.removeAttribute("aria-busy");
+        markCurrentTrack();
+        refreshControls();
+      }
+
+      function onListChanged(event) {
+        let text;
+        try {
+          text = decoder.decode(event.target.value);
+        } catch {
+          return;
+        }
+        for (const line of text.split(/\r?\n/)) {
+          if (line === "") continue;
+          if (line === "END") {
+            state.tracks = state.listAccum;
+            state.listAccum = [];
+            renderTracks();
+            continue;
+          }
+          const separator = line.indexOf("|");
+          if (separator < 1) continue;
+          const index = Number(line.slice(0, separator));
+          const name = line.slice(separator + 1);
+          if (!Number.isInteger(index) || index < 0) continue;
+          state.listAccum.push({ index, name });
+        }
+      }
+
+      function refreshControls() {
+        const connected = state.connected;
+        const wifiOn = Boolean(state.status && state.status.wifi !== 0);
+        const playbackAllowed = connected && !wifiOn;
+        const running = state.upload.running;
+
+        el.connect.disabled = !bluetoothAvailable() || connected || state.connecting;
+        el.disconnect.hidden = !connected;
+        el.reconnect.hidden = state.connected || state.reconnectAttempts < RECONNECT_LIMIT;
+
+        el.prev.disabled = !playbackAllowed;
+        el.play.disabled = !playbackAllowed;
+        el.next.disabled = !playbackAllowed;
+        el.volume.disabled = !connected;
+        el.leds.disabled = !connected;
+        el.shuffle.disabled = !connected;
+        el.wifiSend.disabled = !connected;
+        el.uploadButton.disabled = !connected || running || !state.upload.file;
+
+        for (const button of el.trackList.querySelectorAll("button.track")) {
+          button.disabled = !playbackAllowed;
+        }
+      }
+
+      function bluetoothAvailable() {
+        return window.isSecureContext && "bluetooth" in navigator;
+      }
+
+      function showBluetoothUnavailable() {
+        setConnection("Indisponível", "error");
+        if (!window.isSecureContext) {
+          setMessage(
+            "O Web Bluetooth só funciona por HTTPS. Abra esta página pelo endereço HTTPS (por exemplo o do Tailscale) no Chrome do Android.",
+            "error",
+          );
+        } else {
+          setMessage(
+            "Este navegador não suporta Web Bluetooth. Use o Chrome no Android; o iPhone e o Safari não suportam.",
+            "error",
+          );
+        }
+      }
+
+      function securityErrorMessage() {
+        return "O emparelhamento falhou. Remova o pareamento «Comboio-Natal» nas definições Bluetooth do Android e tente novamente, introduzindo o PIN de 6 dígitos.";
+      }
+
+      function handleOperationError(error) {
+        if (error && typeof error.message === "string" && error.message.startsWith("timeout:")) {
+          setMessage("O comboio não respondeu a tempo. Verifique se está ligado e perto do telemóvel.", "error");
+        } else if (error && error.name === "NetworkError") {
+          setMessage("A ligação ao comboio foi interrompida.", "error");
+        } else if (error && error.name === "InvalidStateError") {
+          setMessage("A ligação ao comboio não está ativa. Volte a ligar.", "error");
+        } else {
+          setMessage("Não foi possível enviar o comando ao comboio.", "error");
+        }
+      }
+
+      function sendCommand(text) {
+        if (!state.connected || !state.chars.cmd) {
+          return Promise.reject(new UserFacingError("O comboio não está ligado."));
+        }
+        return gatt(`cmd:${text.split(":")[0]}`, () =>
+          state.chars.cmd.writeValue(encoder.encode(text)),
+        );
+      }
+
+      function command(text) {
+        sendCommand(text).catch(handleOperationError);
+      }
+
+      async function connect() {
+        if (state.connecting || state.connected) return;
+        if (!bluetoothAvailable()) {
+          showBluetoothUnavailable();
+          return;
+        }
+        state.connecting = true;
+        state.manualDisconnect = false;
+        state.reconnectAttempts = 0;
+        setConnection("A procurar…", "connecting");
+        setMessage("Escolha «Comboio-Natal» na lista do Bluetooth.");
+        refreshControls();
+        try {
+          const device = await navigator.bluetooth.requestDevice({
+            filters: [{ name: "Comboio-Natal" }],
+            optionalServices: [SERVICE],
+          });
+          state.device = device;
+          device.addEventListener("gattserverdisconnected", onDisconnected);
+          await connectDevice();
+        } catch (error) {
+          handleConnectionError(error);
+        } finally {
+          state.connecting = false;
+          refreshControls();
+        }
+      }
+
+      async function connectDevice() {
+        if (!state.device) throw new UserFacingError("Nenhum comboio escolhido.");
+        const server = await state.device.gatt.connect();
+        state.server = server;
+        const service = await gatt("service", () => server.getPrimaryService(SERVICE));
+        state.chars.cmd = await gatt("cmd-char", () => service.getCharacteristic(CMD));
+        state.chars.wificfg = await gatt("wificfg-char", () => service.getCharacteristic(WIFICFG));
+        state.chars.status = await gatt("status-char", () => service.getCharacteristic(STATUS));
+        state.chars.list = await gatt("list-char", () => service.getCharacteristic(LIST));
+
+        state.chars.status.addEventListener("characteristicvaluechanged", onStatusChanged);
+        state.chars.list.addEventListener("characteristicvaluechanged", onListChanged);
+        await gatt("subscribe-status", () => state.chars.status.startNotifications());
+        await gatt("subscribe-list", () => state.chars.list.startNotifications());
+
+        state.connected = true;
+        state.reconnectAttempts = 0;
+        clearTimeout(state.reconnectTimer);
+        el.reconnect.hidden = true;
+        setConnection("Ligado", "connected");
+        setMessage("Ligado ao comboio. A ler o estado…", "ok");
+        refreshControls();
+
+        try {
+          const value = await gatt("read-status", () => state.chars.status.readValue());
+          onStatusChanged({ target: { value } });
+        } catch {
+          // The device may notify on its own; a missing first read is not fatal.
+        }
+        requestList();
+      }
+
+      function requestList() {
+        state.listAccum = [];
+        el.trackList.setAttribute("aria-busy", "true");
+        command("LIST");
+      }
+
+      function handleConnectionError(error) {
+        const name = error && error.name;
+        setConnection("Desligado", "off");
+        if (name === "NotFoundError") {
+          // The user closed the chooser: stay quiet.
+          setMessage("");
+          return;
+        }
+        if (name === "SecurityError" || name === "NetworkError" || name === "NotAllowedError") {
+          setMessage(securityErrorMessage(), "error");
+          return;
+        }
+        if (name === "InvalidStateError") {
+          setMessage("Ligue o Bluetooth do telemóvel e tente novamente.", "error");
+          return;
+        }
+        if (name === "NotSupportedError") {
+          showBluetoothUnavailable();
+          return;
+        }
+        if (error && typeof error.message === "string" && error.message.startsWith("timeout:")) {
+          setMessage("O comboio não respondeu a tempo. Aproxime o telemóvel e tente novamente.", "error");
+          return;
+        }
+        setMessage("Não foi possível ligar ao comboio. Tente novamente.", "error");
+      }
+
+      function onDisconnected() {
+        state.connected = false;
+        state.server = null;
+        state.chars = { cmd: null, wificfg: null, status: null, list: null };
+        state.listAccum = [];
+        for (const waiter of state.statusWaiters) {
+          clearTimeout(waiter.timer);
+          waiter.reject(new UserFacingError("A ligação ao comboio foi interrompida."));
+        }
+        state.statusWaiters = [];
+        refreshControls();
+
+        if (state.manualDisconnect) {
+          state.manualDisconnect = false;
+          setConnection("Desligado", "off");
+          setMessage("Ligação terminada.");
+          return;
+        }
+        scheduleReconnect();
+      }
+
+      function scheduleReconnect() {
+        if (!state.device || state.manualDisconnect) return;
+        if (state.reconnectAttempts >= RECONNECT_LIMIT) {
+          stopReconnecting();
+          return;
+        }
+        const attempt = state.reconnectAttempts;
+        state.reconnectAttempts += 1;
+        const delay = Math.min(1000 * 2 ** Math.min(attempt, 3), 8000);
+        setConnection(`A religar (${state.reconnectAttempts}/${RECONNECT_LIMIT})…`, "connecting");
+        setMessage(`Ligação perdida. A tentar religar (${state.reconnectAttempts}/${RECONNECT_LIMIT})…`);
+        refreshControls();
+        clearTimeout(state.reconnectTimer);
+        state.reconnectTimer = setTimeout(reconnect, delay);
+      }
+
+      function stopReconnecting() {
+        clearTimeout(state.reconnectTimer);
+        setConnection("Desligado", "off");
+        setMessage("Não foi possível restabelecer a ligação. Toque em «Religar» para tentar outra vez.", "error");
+        el.reconnect.hidden = false;
+        refreshControls();
+      }
+
+      async function reconnect() {
+        if (state.connected || state.connecting) return;
+        if (!state.device) {
+          connect();
+          return;
+        }
+        state.connecting = true;
+        try {
+          await connectDevice();
+        } catch (error) {
+          const name = error && error.name;
+          if (name === "SecurityError" || name === "NetworkError" || name === "NotAllowedError") {
+            stopReconnecting();
+            setMessage(securityErrorMessage(), "error");
+          } else if (state.reconnectAttempts >= RECONNECT_LIMIT) {
+            stopReconnecting();
+          } else {
+            scheduleReconnect();
+          }
+        } finally {
+          state.connecting = false;
+          refreshControls();
+        }
+      }
+
+      function openSocket(id) {
+        return new Promise((resolve, reject) => {
+          let socket;
+          try {
+            // Relative URL: https pages get wss automatically.
+            socket = new WebSocket(`/api/ws?id=${encodeURIComponent(id)}`);
+          } catch {
+            reject(new UserFacingError("Não foi possível abrir o canal de progresso do envio."));
+            return;
+          }
+          const onOpen = () => {
+            cleanup();
+            resolve(socket);
+          };
+          const onError = () => {
+            cleanup();
+            reject(new UserFacingError("Não foi possível abrir o canal de progresso do envio."));
+          };
+          const timer = setTimeout(() => {
+            cleanup();
+            try {
+              socket.close();
+            } catch {
+              // already closed
+            }
+            reject(new UserFacingError("Não foi possível abrir o canal de progresso do envio."));
+          }, WS_OPEN_TIMEOUT_MS);
+          const cleanup = () => {
+            clearTimeout(timer);
+            socket.removeEventListener("open", onOpen);
+            socket.removeEventListener("error", onError);
+          };
+          socket.addEventListener("open", onOpen);
+          socket.addEventListener("error", onError);
+        });
+      }
+
+      function watchSocket(socket) {
+        return new Promise((resolve, reject) => {
+          let settled = false;
+          const finish = (callback, value) => {
+            if (settled) return;
+            settled = true;
+            callback(value);
+          };
+          socket.addEventListener("message", (event) => {
+            let message;
+            try {
+              message = JSON.parse(String(event.data));
+            } catch {
+              return;
+            }
+            if (!message || typeof message !== "object") return;
+            if (message.type === "progress" && Number.isFinite(message.total) && message.total > 0) {
+              setUploadProgress(Number(message.sent) || 0, message.total);
+            } else if (message.type === "done") {
+              finish(resolve, message);
+            } else if (message.type === "error") {
+              finish(reject, new UserFacingError(message.message || "O envio falhou."));
+            }
+          });
+          socket.addEventListener("close", () =>
+            finish(reject, new UserFacingError("O canal de progresso fechou antes do fim do envio.")),
+          );
+          socket.addEventListener("error", () =>
+            finish(reject, new UserFacingError("Falha no canal de progresso do envio.")),
+          );
+        });
+      }
+
+      function setUploadProgress(sent, total) {
+        const safeTotal = Number.isFinite(total) && total > 0 ? total : 0;
+        const percent = safeTotal > 0 ? Math.min(100, Math.round((sent / safeTotal) * 100)) : 0;
+        el.progress.value = percent;
+        el.uploadText.textContent =
+          safeTotal > 0 ? `${percent}% — ${formatBytes(sent)} de ${formatBytes(safeTotal)}` : "";
+      }
+
+      async function runUpload() {
+        if (state.upload.running || !state.connected) return;
+        const file = state.upload.file;
+        if (!file) {
+          setMessage("Escolha primeiro um ficheiro .mp3.", "error");
+          return;
+        }
+        if (!isValidUploadName(file.name)) {
+          setMessage("O nome do ficheiro não é aceite. Use apenas letras, números, ponto, hífen ou underscore e termine em .mp3.", "error");
+          return;
+        }
+
+        state.upload.running = true;
+        state.wifiAttempted = false;
+        el.progress.value = 0;
+        el.uploadText.textContent = "A verificar o espaço no cartão…";
+        setMessage(`A enviar «${file.name}»…`);
+        refreshControls();
+
+        let socket = null;
+        try {
+          const spaceWaiter = statusWaiter(
+            (status) => status.free !== null,
+            SPACE_TIMEOUT_MS,
+            "O comboio não respondeu com o espaço livre a tempo.",
+          );
+          spaceWaiter.catch(() => {});
+          await sendCommand("SPACE");
+          const space = await spaceWaiter;
+          if (file.size + FREE_SPACE_MARGIN > space.free) {
+            throw new UserFacingError(
+              `Não há espaço suficiente no cartão: o ficheiro ocupa ${formatBytes(file.size)} e há ${formatBytes(space.free)} livres (é preciso mais 5 MB de margem).`,
+            );
+          }
+
+          el.uploadText.textContent = "A ligar o Wi-Fi do comboio…";
+          const wifiWaiter = statusWaiter(
+            (status) => (status.wifi === 2 && status.ip !== "") || status.err === "nocfg" || status.err === "wifi",
+            WIFI_TIMEOUT_MS,
+            "O comboio não ligou ao Wi-Fi a tempo.",
+          );
+          wifiWaiter.catch(() => {});
+          state.wifiAttempted = true;
+          await sendCommand("WIFI:ON");
+          const wifi = await wifiWaiter;
+          if (wifi.err === "nocfg") throw new UserFacingError(STATUS_ERRORS.nocfg);
+          if (wifi.err === "wifi") throw new UserFacingError(STATUS_ERRORS.wifi);
+          if (wifi.wifi !== 2 || !wifi.ip) {
+            throw new UserFacingError("O comboio não informou o endereço de rede.");
+          }
+
+          const id = crypto.randomUUID();
+          socket = await openSocket(id);
+          el.progress.value = 0;
+          el.uploadText.textContent = "A enviar…";
+          const wsPromise = watchSocket(socket).catch((error) => ({ wsError: error }));
+
+          const form = new FormData();
+          form.append("ip", wifi.ip);
+          form.append("id", id);
+          form.append("size", String(file.size));
+          form.append("file", file, file.name);
+
+          const controller = new AbortController();
+          const abortTimer = setTimeout(() => controller.abort(), UPLOAD_TIMEOUT_MS);
+          let payload = null;
+          try {
+            const response = await fetch("/api/upload", { method: "POST", body: form, signal: controller.signal });
+            payload = await response.json().catch(() => null);
+            if (!response.ok || !payload || payload.ok !== true) {
+              throw new UserFacingError(
+                (payload && typeof payload.message === "string" && payload.message) ||
+                  `O servidor recusou o envio (${response.status}).`,
+              );
+            }
+          } finally {
+            clearTimeout(abortTimer);
+          }
+
+          const wsOutcome = await Promise.race([
+            wsPromise,
+            new Promise((resolve) => setTimeout(() => resolve(null), WS_DONE_GRACE_MS)),
+          ]);
+          if (wsOutcome && wsOutcome.wsError) throw wsOutcome.wsError;
+
+          const name = typeof payload.name === "string" ? payload.name : file.name;
+          const bytes = Number.isFinite(payload.bytes) ? payload.bytes : file.size;
+          setUploadProgress(file.size, file.size);
+          el.uploadText.textContent = `Enviado: ${name} (${formatBytes(bytes)}).`;
+          setMessage(`«${name}» enviado para o cartão (${formatBytes(bytes)}).`, "ok");
+        } catch (error) {
+          if (error && error.name === "AbortError") {
+            setMessage("O envio demorou demasiado tempo e foi cancelado.", "error");
+          } else if (error instanceof UserFacingError) {
+            setMessage(error.message, "error");
+          } else {
+            setMessage("O envio falhou. Verifique a ligação e tente novamente.", "error");
+          }
+          setUploadProgress(0, file.size);
+          el.uploadText.textContent = "Envio interrompido.";
+        } finally {
+          if (socket) {
+            try {
+              socket.close();
+            } catch {
+              // already closed
+            }
+          }
+          if (state.wifiAttempted) {
+            try {
+              await sendCommand("WIFI:OFF");
+            } catch {
+              // the device may already be gone
+            }
+            state.wifiAttempted = false;
+          }
+          state.upload.running = false;
+          refreshControls();
+        }
+      }
+
+      function onFileSelected() {
+        const file = el.file.files && el.file.files[0] ? el.file.files[0] : null;
+        state.upload.file = null;
+        state.upload.suggested = null;
+        el.useSuggestion.hidden = true;
+
+        if (!file) {
+          el.fileNote.textContent = "";
+          refreshControls();
+          return;
+        }
+
+        if (isValidUploadName(file.name)) {
+          state.upload.file = file;
+          el.fileNote.textContent = `${file.name} — ${formatBytes(file.size)}`;
+          setMessage(`Ficheiro pronto: «${file.name}».`);
+          refreshControls();
+          return;
+        }
+
+        const suggestion = sanitiseName(file.name);
+        const reason =
+          file.name.length < 5 || file.name.length > 63
+            ? "o nome tem de ter 5 a 63 caracteres"
+            : /\.mp3$/i.test(file.name)
+              ? "use apenas letras, números, ponto, hífen ou underscore"
+              : "o nome tem de terminar em .mp3";
+        el.fileNote.textContent = `O nome «${file.name}» não é aceite: ${reason}.`;
+        if (suggestion) {
+          state.upload.suggested = new File([file], suggestion, { type: file.type || "audio/mpeg" });
+          el.suggestionName.textContent = suggestion;
+          el.useSuggestion.hidden = false;
+          setMessage(`O nome «${file.name}» não é aceite. Pode usar «${suggestion}».`, "error");
+        } else {
+          setMessage("O nome do ficheiro não é aceite e não foi possível sugerir um nome válido.", "error");
+        }
+        refreshControls();
+      }
+
+      function useSuggestedFile() {
+        if (!state.upload.suggested) return;
+        state.upload.file = state.upload.suggested;
+        el.fileNote.textContent = `${state.upload.file.name} — ${formatBytes(state.upload.file.size)}`;
+        el.useSuggestion.hidden = true;
+        setMessage(`Vai ser enviado como «${state.upload.file.name}».`);
+        refreshControls();
+      }
+
+      async function sendWifiConfig() {
+        if (!state.connected) return;
+        const ssid = el.ssid.value;
+        const password = el.password.value;
+        const ssidBytes = encoder.encode(ssid).length;
+        const passwordBytes = encoder.encode(password).length;
+
+        if (ssidBytes < 1 || ssidBytes > 32) {
+          setMessage("O SSID tem de ter entre 1 e 32 bytes.", "error");
+          return;
+        }
+        if (passwordBytes !== 0 && (passwordBytes < 8 || passwordBytes > 63)) {
+          setMessage("A palavra-passe tem de estar vazia ou ter entre 8 e 63 bytes.", "error");
+          return;
+        }
+
+        el.wifiSend.disabled = true;
+        try {
+          await gatt("wificfg", () => state.chars.wificfg.writeValue(encoder.encode(`${ssid}\n${password}`)));
+          el.ssid.value = "";
+          el.password.value = "";
+          setMessage("Dados de Wi-Fi enviados ao comboio.", "ok");
+        } catch (error) {
+          handleOperationError(error);
+        } finally {
+          refreshControls();
+        }
+      }
+
+      el.connect.addEventListener("click", connect);
+      el.reconnect.addEventListener("click", () => {
+        state.reconnectAttempts = 0;
+        state.manualDisconnect = false;
+        reconnect();
+      });
+      el.disconnect.addEventListener("click", () => {
+        state.manualDisconnect = true;
+        try {
+          if (state.device && state.device.gatt) state.device.gatt.disconnect();
+        } catch {
+          // already disconnected
+        }
+      });
+
+      el.prev.addEventListener("click", () => command("PREV"));
+      el.next.addEventListener("click", () => command("NEXT"));
+      el.play.addEventListener("click", () => {
+        const playing = Boolean(state.status && state.status.p);
+        command(playing ? "PAUSE" : "PLAY");
+      });
+      el.volume.addEventListener("input", () => {
+        const value = Number(el.volume.value);
+        el.volumeValue.textContent = String(value);
+        clearTimeout(state.volumeTimer);
+        state.volumeTimer = setTimeout(() => command(`VOL:${value}`), 200);
+      });
+      el.leds.addEventListener("change", () => command(el.leds.checked ? "LEDS:ON" : "LEDS:OFF"));
+      el.shuffle.addEventListener("change", () => command(el.shuffle.checked ? "SHUFFLE:ON" : "SHUFFLE:OFF"));
+
+      el.file.addEventListener("change", onFileSelected);
+      el.useSuggestion.addEventListener("click", useSuggestedFile);
+      el.uploadButton.addEventListener("click", () => {
+        runUpload();
+      });
+      el.wifiSend.addEventListener("click", sendWifiConfig);
+
+      if (!bluetoothAvailable()) showBluetoothUnavailable();
+      setConnection("Desligado", "off");
+      refreshControls();
+    })();
+  </script>
+</body>
+</html>

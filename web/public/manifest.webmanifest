@@ -1,0 +1,20 @@
+{
+  "name": "Comboio de Natal",
+  "short_name": "Comboio",
+  "description": "Controlo do Comboio de Natal: reprodução, volume, luzes e envio de faixas.",
+  "lang": "pt-PT",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#07231b",
+  "theme_color": "#07231b",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
