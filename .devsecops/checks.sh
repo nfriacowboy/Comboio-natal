@@ -38,14 +38,16 @@ if [ -f Cargo.toml ]; then step cargo clippy -q -- -D warnings; step cargo test 
 # Flutter / Dart
 if [ -f pubspec.yaml ]; then step flutter analyze; step flutter test; fi
 
-# PlatformIO (ESP32 firmware)
-if [ -f platformio.ini ]; then
+# PlatformIO (ESP32 firmware): project at the root or in firmware/
+for PIO_DIR in . firmware; do
+  [ -f "$PIO_DIR/platformio.ini" ] || continue
   PIO="$(command -v pio || command -v platformio || echo "$HOME/.platformio/penv/bin/pio")"
-  step "$PIO" run
-  # host-side unit tests, only when a [env:native] exists
-  if grep -Eq '^\[env:native\]' platformio.ini; then step "$PIO" test -e native; fi
+  # host-side unit tests (fast), only when an [env:native] exists
+  if grep -Eq '^\[env:native\]' "$PIO_DIR/platformio.ini"; then step "$PIO" test -d "$PIO_DIR" -e native; fi
+  # firmware build on pre-push and CI
+  if [ "$MODE" != pre-commit ]; then step "$PIO" run -d "$PIO_DIR"; fi
   # static analysis (cppcheck) on the full CI run only
-  [ "$MODE" = ci ] && step "$PIO" check --fail-on-defect=high --skip-packages
-fi
+  if [ "$MODE" = ci ]; then step "$PIO" check -d "$PIO_DIR" --fail-on-defect=high --skip-packages; fi
+done
 
 [ "$ran" = 1 ] || echo "checks.sh: no stack detected yet - nothing to run ($MODE)"

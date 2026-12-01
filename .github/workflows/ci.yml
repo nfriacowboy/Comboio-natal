@@ -25,7 +25,7 @@ jobs:
           path: |
             ~/.platformio
             ~/.cache/pip
-          key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini') }}
+          key: pio-${{ runner.os }}-${{ hashFiles('**/platformio.ini') }}
           restore-keys: pio-${{ runner.os }}-
       - name: install PlatformIO
         run: pip install --upgrade platformio
