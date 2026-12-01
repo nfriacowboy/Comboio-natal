@@ -88,6 +88,20 @@ CMD is ASCII, case-sensitive, no terminator needed (trailing `\r`/`\n` tolerated
 `PLAY`, `PAUSE`, `NEXT`, `PREV`, `VOL:n` (0–21), `PLAYIDX:n`, `LIST`, `LEDS:ON|OFF`,
 `SHUFFLE:ON|OFF`, `WIFI:ON|OFF`, `SPACE`. Invalid or out-of-range commands are ignored
 and reported as `"err":"<short reason>"` in the next STATUS.
+While Wi-Fi is on (`wifi` 1 or 2) playback is paused and `PLAY`, `NEXT`, `PREV` and
+`PLAYIDX:n` are refused with `"err":"wifi"`; the other commands keep working.
+
+STATUS `err` values (sent once, in the STATUS after the event):
+
+| `err` | Meaning |
+| --- | --- |
+| `unknown` | command not recognised |
+| `format` | malformed argument (`VOL:`, `VOL:1a`, `LEDS:on`, ...) |
+| `range` | number out of range (`VOL:22`, `PLAYIDX` beyond the track count) |
+| `wificfg` | WIFICFG payload invalid (separator, SSID/password length, NUL) |
+| `nocfg` | `WIFI:ON` without stored Wi-Fi credentials |
+| `wifi` | Wi-Fi connect timeout (15 s) or link lost; or a playback command while Wi-Fi is on |
+| `decode` | one full pass of the list without any playable track; player stopped |
 
 WIFICFG payload: `SSID\nPASSWORD` (SSID 1–32 bytes, password 0 or 8–63 bytes). Stored in
 NVS namespace `wifi`. Never logged, never sent back. After consuming a WIFICFG write, overwrite the
@@ -115,6 +129,22 @@ loop (not from the callback) so notifications are not dropped.
   (Content-Length + 5 MB margin) before writing -> 507. Write to `/natal/<name>.part`
   and rename on success; delete the partial file on failure. Reply JSON
   `{"ok":true,"name":"...","bytes":n}`. `GET /health` -> `{"ok":true,"free":n}`.
+- Upload error replies, all `{"ok":false,"error":"<code>"}` with `Content-Type:
+  application/json`:
+
+  | HTTP | `error` | When |
+  | --- | --- | --- |
+  | 400 | `name` | file name fails the name rule (`lib/protocol` `isValidUploadName`) |
+  | 400 | `body` | request without a usable `file` part |
+  | 401 | `token` | `X-Upload-Token` missing or wrong (constant-time compare) |
+  | 409 | `exists` | `/natal/<name>` already exists |
+  | 409 | `busy` | another upload is in progress |
+  | 411 | `length` | no `Content-Length` |
+  | 507 | `space` | `Content-Length` + 5 MB > cached free space |
+  | 500 | `open` / `write` / `rename` | SD error; the `.part` file is removed |
+  | 404 | `notfound` | any other path |
+- `WIFI:OFF` while an upload is running takes effect when that upload ends or times out
+  (the HTTP server task handles one request at a time); BLE keeps working meanwhile.
 - `WIFI:OFF` or 5 minutes without HTTP activity: stop server, Wi-Fi off, rescan
   `/natal`, notify LIST + STATUS, stay paused.
 - Free space: `SD.totalBytes() - SD.usedBytes()`. `usedBytes()` walks the FAT, so the value
