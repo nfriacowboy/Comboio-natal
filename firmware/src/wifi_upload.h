@@ -127,6 +127,14 @@ class WifiUpload {
     std::string finalPath_;
     std::string uploadName_;
     std::size_t uploadBytes_ = 0;
+    // Declared Content-Length and the free-space budget taken at START.
+    uint64_t declaredLength_ = 0;
+    uint64_t spaceLimit_ = 0;
+    // Request/ownership tracking: only the request that opened the .part may
+    // close or remove it.
+    uint32_t requestId_ = 0;
+    uint32_t partOwner_ = 0;
+    bool uploadStarted_ = false;
     bool uploadOk_ = false;
     bool uploadRejected_ = false;
     int rejectCode_ = 0;

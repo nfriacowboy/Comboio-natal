@@ -228,7 +228,6 @@ void WifiUpload::registerRoutes() {
 }
 
 void WifiUpload::handleUploadChunk() {
-    touch(); // every chunk postpones the idle timeout
     switch (server_.upload().status) {
     case UPLOAD_FILE_START:
         handleUploadStart();
@@ -249,10 +248,24 @@ void WifiUpload::rejectUpload(int code, const char *reason) {
     uploadRejected_ = true;
     rejectCode_ = code;
     rejectReason_ = reason;
-    closePart();
+    // The caller decides whether a .part opened by its own request must go.
 }
 
 void WifiUpload::handleUploadStart() {
+    const uint32_t request = requestId_ + 1;
+
+    // Busy check first: never clear per-upload state for, or touch the .part
+    // of, a different request.
+    if (partOpen_ && partOwner_ != request) {
+        rejectUpload(409, "busy");
+        return;
+    }
+    if (uploadStarted_) {
+        // A second file part in this request: keep the first one intact.
+        rejectUpload(400, "body");
+        return;
+    }
+
     uploadBytes_ = 0;
     uploadOk_ = false;
     uploadRejected_ = false;
@@ -261,12 +274,10 @@ void WifiUpload::handleUploadStart() {
     uploadName_.clear();
     partPath_.clear();
     finalPath_.clear();
+    declaredLength_ = 0;
+    spaceLimit_ = 0;
 
     HTTPUpload &upload = server_.upload();
-    if (partOpen_) {
-        rejectUpload(409, "busy");
-        return;
-    }
     const std::string name(upload.filename.c_str());
     if (!protocol::isValidUploadName(name)) {
         rejectUpload(400, "name");
@@ -276,16 +287,19 @@ void WifiUpload::handleUploadStart() {
         rejectUpload(401, "token");
         return;
     }
+    touch(); // only authenticated activity postpones the idle timeout
     const int contentLength = server_.clientContentLength();
     if (contentLength <= 0) {
         rejectUpload(411, "length");
         return;
     }
-    if (static_cast<uint64_t>(contentLength) + kUploadSpaceMargin >
-        player_.freeBytes()) {
+    const uint64_t freeBytes = player_.freeBytes();
+    if (static_cast<uint64_t>(contentLength) + kUploadSpaceMargin > freeBytes) {
         rejectUpload(507, "space");
         return;
     }
+    declaredLength_ = static_cast<uint64_t>(contentLength);
+    spaceLimit_ = freeBytes - kUploadSpaceMargin;
     partPath_ = std::string(config::MUSIC_DIR) + "/" + name + ".part";
     finalPath_ = std::string(config::MUSIC_DIR) + "/" + name;
     if (SD.exists(finalPath_.c_str())) {
@@ -299,18 +313,30 @@ void WifiUpload::handleUploadStart() {
         return;
     }
     partOpen_ = true;
+    partOwner_ = request;
+    uploadStarted_ = true;
     uploadName_ = name;
     Serial.printf("[upload] start \"%s\"\n", uploadName_.c_str());
 }
 
 void WifiUpload::handleUploadWrite() {
-    if (!partOpen_) {
-        return; // rejected request: drain the body and ignore it
+    if (uploadRejected_ || !partOpen_) {
+        return; // rejected request: drain the body and touch nothing
     }
+    touch(); // authenticated activity
     HTTPUpload &upload = server_.upload();
+    const uint64_t next =
+        static_cast<uint64_t>(uploadBytes_) + upload.currentSize;
+    if (next > declaredLength_ || next > spaceLimit_) {
+        Serial.printf("[upload] too large \"%s\"\n", uploadName_.c_str());
+        closePart(); // ours: this request opened it
+        rejectUpload(507, "space");
+        return;
+    }
     const std::size_t written = partFile_.write(upload.buf, upload.currentSize);
     if (written != upload.currentSize) {
         Serial.printf("[upload] write failed \"%s\"\n", uploadName_.c_str());
+        closePart();
         rejectUpload(500, "write");
         return;
     }
@@ -318,7 +344,7 @@ void WifiUpload::handleUploadWrite() {
 }
 
 void WifiUpload::handleUploadEnd() {
-    if (!partOpen_) {
+    if (uploadRejected_ || !partOpen_) {
         return;
     }
     partFile_.close();
@@ -337,12 +363,13 @@ void WifiUpload::handleUploadEnd() {
 }
 
 void WifiUpload::handleUploadAborted() {
-    if (partOpen_) {
+    if (partOpen_ && partOwner_ == requestId_ + 1) {
         Serial.printf("[upload] aborted \"%s\"\n", uploadName_.c_str());
+        closePart();
     }
-    closePart();
     uploadBytes_ = 0;
     uploadOk_ = false;
+    ++requestId_; // this request ended without a final handler
 }
 
 void WifiUpload::closePart() {
@@ -368,15 +395,20 @@ void WifiUpload::handleUploadFinal() {
         sendJson(200, "{\"ok\":true,\"name\":\"" + uploadName_ +
                           "\",\"bytes\":" + std::to_string(uploadBytes_) + "}");
     }
-    // The reply is out: no stale result may leak into the next request.
+    // The reply is out: no stale result may leak into the next request, and a
+    // .part this request opened but never finished is removed here.
+    if (uploadStarted_ && partOpen_ && partOwner_ == requestId_ + 1) {
+        closePart();
+    }
     uploadOk_ = false;
     uploadRejected_ = false;
+    uploadStarted_ = false;
     rejectCode_ = 0;
     rejectReason_ = nullptr;
+    ++requestId_;
 }
 
 void WifiUpload::handleHealth() {
-    touch();
     sendJson(200, "{\"ok\":true,\"free\":" + std::to_string(player_.freeBytes()) +
                       "}");
 }

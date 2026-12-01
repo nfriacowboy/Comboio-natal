@@ -197,7 +197,13 @@ void Player::setShuffle(bool on) {
     markChanged();
 }
 
-bool Player::takeChanged() { return changed_.exchange(false); }
+bool Player::takeChanged() {
+    if (!changed_.exchange(false)) {
+        return false;
+    }
+    logState();
+    return true;
+}
 
 const char *Player::takeError() {
     const char *error = error_;
@@ -278,17 +284,15 @@ void Player::adjustFreeBytes(int64_t delta) {
             next = current + static_cast<uint64_t>(delta);
         }
     } while (!freeBytes_.compare_exchange_weak(current, next));
-    markChanged();
+    // Runs on the HTTP task: atomics only, no Serial and no playlist access.
+    changed_.store(true);
 }
 
 void Player::refreshFreeSpace() {
     freeBytes_.store(sdReady_ ? SD.totalBytes() - SD.usedBytes() : 0);
 }
 
-void Player::markChanged() {
-    changed_.store(true);
-    logState();
-}
+void Player::markChanged() { changed_.store(true); }
 
 void Player::logState() const {
     Serial.printf("[player] idx=%d \"%s\" playing=%d vol=%u sh=%d free=%llu\n",
