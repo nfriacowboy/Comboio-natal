@@ -59,6 +59,7 @@ docs/                     PLAN, SPEC, ANALISE, LIGACOES (wiring), CARTAO_SD
   only failures the player stops (paused) and STATUS carries `"err":"decode"` instead of
   cycling forever.
 - Shuffle: random order without repeating a track until all have played.
+  With shuffle saved ON, boot starts on a random track (not track 0).
 - LEDs: tap the decoded PCM via the library's weak hook
   `audio_process_raw_samples(int32_t* outBuff, int16_t validSamples)` (pre-volume, so the
   LEDs do not depend on the volume setting). Do not use the library's `evt_spectrum`/`evt_vu`;
@@ -87,7 +88,9 @@ CMD is ASCII, case-sensitive, no terminator needed (trailing `\r`/`\n` tolerated
 and reported as `"err":"<short reason>"` in the next STATUS.
 
 WIFICFG payload: `SSID\nPASSWORD` (SSID 1–32 bytes, password 0 or 8–63 bytes). Stored in
-NVS namespace `wifi`. Never logged, never sent back.
+NVS namespace `wifi`. Never logged, never sent back. After consuming a WIFICFG write, overwrite the
+characteristic value with zeros of the same length before clearing it, and wipe every
+temporary copy.
 
 STATUS: compact JSON, sent on every state change and after every command:
 `{"i":3,"t":"Jingle Bells.mp3","p":1,"v":12,"leds":1,"sh":0,"wifi":0,"free":1234567890}`
