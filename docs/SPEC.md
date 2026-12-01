@@ -64,7 +64,9 @@ docs/                     PLAN, SPEC, ANALISE, LIGACOES (wiring), CARTAO_SD
   `audio_process_raw_samples(int32_t* outBuff, int16_t validSamples)` (pre-volume, so the
   LEDs do not depend on the volume setting). Do not use the library's `evt_spectrum`/`evt_vu`;
   the analysis is our own in `lib/bands` so it is testable natively. Copy 512-sample mono blocks to a queue, and
-  analyse them in a FreeRTOS task pinned to core 0 (audio stays on core 1). Bands: bass
+  analyse them in a FreeRTOS task pinned to core 0 at priority 1. ESP32-audioI2S 4.0.1 runs
+  its own audio task (priority 2, core 0 by default, the hook runs inside it), so analysis
+  stays below audio; the Arduino loop is on core 1. Bands: bass
   20–250 Hz, mid 250–2000 Hz, treble 2–8 kHz. Normalise each band against a moving
   average with decay, map to 8-bit PWM with `ledcAttach`/`ledcWrite`. Peak LED flashes
   on bass onsets. `LEDS:OFF` forces all off. Paused -> LEDs fade to off.
