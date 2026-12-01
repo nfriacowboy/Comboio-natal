@@ -53,12 +53,16 @@ class WifiUpload {
     static constexpr uint32_t kIdleTimeoutMs = 300000; // 5 minutes
     static constexpr std::size_t kMaxSsidLen = 32;
     static constexpr std::size_t kMaxPassLen = 63;
+    // Stack buffers for the NVS read: one extra byte for the terminator.
+    static constexpr std::size_t kSsidBufLen = kMaxSsidLen + 1;
+    static constexpr std::size_t kPassBufLen = kMaxPassLen + 1;
 
     static void wipe(std::string &secret);
 
-    // Reads the stored pair into local buffers; false when no usable SSID is
+    // Reads the stored pair into wiped fixed buffers; false when no SSID is
     // stored.
-    bool loadCredentials(std::string &ssid, std::string &pass);
+    bool loadCredentials(char *ssid, std::size_t ssidLen, char *pass,
+                         std::size_t passLen);
     // Stops the server, turns the radio off, rescans and asks for a LIST.
     void disable();
 

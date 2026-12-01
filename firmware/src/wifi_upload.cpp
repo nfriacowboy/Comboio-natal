@@ -4,6 +4,7 @@
 #include <WiFi.h>
 
 #include <algorithm>
+#include <cstring>
 
 #include "player.h"
 
@@ -27,16 +28,20 @@ bool WifiUpload::storeCredentials(std::string &ssid, std::string &pass) {
     return ok;
 }
 
-bool WifiUpload::loadCredentials(std::string &ssid, std::string &pass) {
+bool WifiUpload::loadCredentials(char *ssid, std::size_t ssidLen, char *pass,
+                                 std::size_t passLen) {
+    std::memset(ssid, 0, ssidLen);
+    std::memset(pass, 0, passLen);
     if (!prefs_.begin(kNamespace, false)) {
         Serial.println("[wifi] NVS open failed");
         return false;
     }
-    ssid = prefs_.getString(kKeySsid, std::string());
-    pass = prefs_.getString(kKeyPass, std::string());
+    // Fixed stack buffers, not the std::string overload (its heap copies are
+    // freed unwiped).
+    prefs_.getString(kKeySsid, ssid, ssidLen);
+    prefs_.getString(kKeyPass, pass, passLen);
     prefs_.end();
-    return !ssid.empty() && ssid.size() <= kMaxSsidLen &&
-           pass.size() <= kMaxPassLen;
+    return std::strlen(ssid) > 0;
 }
 
 const char *WifiUpload::on() {
@@ -44,19 +49,19 @@ const char *WifiUpload::on() {
         return nullptr; // already connecting or connected
     }
 
-    std::string ssid;
-    std::string pass;
-    if (!loadCredentials(ssid, pass)) {
-        wipe(ssid);
-        wipe(pass);
+    char ssid[kSsidBufLen] = {};
+    char pass[kPassBufLen] = {};
+    if (!loadCredentials(ssid, sizeof ssid, pass, sizeof pass)) {
+        std::memset(ssid, 0, sizeof ssid);
+        std::memset(pass, 0, sizeof pass);
         return "nocfg";
     }
 
     player_.pause();
     WiFi.mode(WIFI_STA);
-    const wl_status_t status = WiFi.begin(ssid.c_str(), pass.c_str());
-    wipe(ssid);
-    wipe(pass);
+    const wl_status_t status = WiFi.begin(ssid, pass);
+    std::memset(ssid, 0, sizeof ssid);
+    std::memset(pass, 0, sizeof pass);
     if (status == WL_CONNECT_FAILED) {
         WiFi.mode(WIFI_OFF);
         return "wifi";
