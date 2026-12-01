@@ -1,0 +1,136 @@
+# SPEC — binding technical decisions
+
+## Repository layout
+```
+firmware/                 PlatformIO project
+  platformio.ini
+  include/config.h        pins, constants, UUIDs
+  include/secrets.example.h
+  src/main.cpp            wiring of modules only
+  src/player.{h,cpp}      SD + ESP32-audioI2S + playlist glue
+  src/ble_service.{h,cpp} NimBLE server
+  src/leds.{h,cpp}        sample tap -> analysis task -> PWM
+  src/wifi_upload.{h,cpp} NVS credentials, Wi-Fi on/off, HTTP upload endpoint
+  lib/protocol/           command parser + STATUS JSON builder   (pure C++)
+  lib/playlist/           track list, next/prev, shuffle          (pure C++)
+  lib/bands/              band-energy analysis + normalisation    (pure C++)
+  test/test_protocol/ test/test_playlist/ test/test_bands/        (Unity, env native)
+web/
+  public/index.html       single file, inline JS+CSS (Web Bluetooth UI)
+  public/manifest.webmanifest, icon
+  server/                 Node 22 upload relay (/api/upload + WebSocket), with tests
+  nginx/default.conf
+  Dockerfile(s), docker-compose.yml
+docs/                     PLAN, SPEC, ANALISE, LIGACOES (wiring), CARTAO_SD
+```
+
+## Hardware
+- Board: ESP32-S3 DevKitC-1 **N8R2** (8 MB flash, 2 MB quad-SPI PSRAM), USB-serial on
+  /dev/ttyACM0. On-board RGB LED on GPIO 48 (unused; keep it off).
+- Pins: I2S BCLK 5, LRC 6, DOUT 7 · SD (SPI) CS 10, MOSI 11, SCK 12, MISO 13 ·
+  LEDs bass 15 (red), mid 16 (green), treble 17 (blue), peak 18 (optional).
+- LED polarity is not known yet: `LED_COMMON_ANODE` (0/1) in config.h inverts PWM duty.
+
+## Firmware toolchain
+- PlatformIO env `esp32s3`: board `esp32-s3-devkitc-1`, framework arduino with
+  **Arduino-ESP32 core 3.x**. The stock `espressif32` platform ships core 2.x, so use the
+  pioarduino platform release (pin an exact release URL/tag, not `stable`).
+- 8 MB flash, partition table `default_8MB.csv`, PSRAM enabled
+  (`board_build.arduino.memory_type = qio_qspi`, `-DBOARD_HAS_PSRAM`), USB CDC not
+  required (UART bridge).
+- Libraries, pinned to exact versions in `lib_deps`: schreibfaz1/ESP32-audioI2S,
+  h2zero/NimBLE-Arduino, and an FFT lib only if `lib/bands` does not implement its own
+  (preferred: Goertzel or a small fixed-size FFT in pure C++ so it is testable natively).
+  Upload endpoint: the core's `WebServer` (no extra dependency).
+- Env `native`: `platform = native`, Unity, builds only `lib/` + `test/`.
+
+## Behaviour
+- Boot: mount SD, scan `/natal` for `*.mp3` (case-insensitive, sorted by name, max 200
+  tracks, names up to 63 chars), start BLE advertising, play track 0. Wi-Fi stays off.
+  No SD or no tracks: keep running, STATUS shows `"i":-1,"t":""`, BLE still works.
+- Volume 0–21 (library scale), default 10, persisted in NVS together with shuffle and
+  LEDs on/off.
+- End of track -> next (shuffle-aware, wraps around). `PREV` at track 0 wraps to last.
+- Shuffle: random order without repeating a track until all have played.
+- LEDs: tap the decoded PCM via the library's sample hook (confirm the exact hook name
+  and signature in the installed version), copy 512-sample mono blocks to a queue, and
+  analyse them in a FreeRTOS task pinned to core 0 (audio stays on core 1). Bands: bass
+  20–250 Hz, mid 250–2000 Hz, treble 2–8 kHz. Normalise each band against a moving
+  average with decay, map to 8-bit PWM with `ledcAttach`/`ledcWrite`. Peak LED flashes
+  on bass onsets. `LEDS:OFF` forces all off. Paused -> LEDs fade to off.
+
+## BLE protocol
+Device name `Comboio-Natal`. Re-advertise after disconnect. Security: bonding + MITM +
+secure connections, static 6-digit passkey `BLE_PASSKEY` from secrets.h (display-only IO
+capability). All characteristics below require an encrypted, authenticated link.
+
+| Item | UUID | Properties |
+| --- | --- | --- |
+| Service | f5d4320f-2e2d-456a-b948-2f860416cece | |
+| CMD | 55fe7a8f-3225-404b-9042-4785388dbf4d | write |
+| WIFICFG | 74b8320a-8ccf-4577-a11b-d74ba4986c50 | write only, never readable |
+| STATUS | 9ff0d689-cdc0-4289-b1ed-0b12edd49ed8 | notify, read |
+| LIST | d51867ce-93ff-445b-9425-d51a0d7f4550 | notify |
+
+CMD is ASCII, case-sensitive, no terminator needed (trailing `\r`/`\n` tolerated):
+`PLAY`, `PAUSE`, `NEXT`, `PREV`, `VOL:n` (0–21), `PLAYIDX:n`, `LIST`, `LEDS:ON|OFF`,
+`SHUFFLE:ON|OFF`, `WIFI:ON|OFF`, `SPACE`. Invalid or out-of-range commands are ignored
+and reported as `"err":"<short reason>"` in the next STATUS.
+
+WIFICFG payload: `SSID\nPASSWORD` (SSID 1–32 bytes, password 0 or 8–63 bytes). Stored in
+NVS namespace `wifi`. Never logged, never sent back.
+
+STATUS: compact JSON, sent on every state change and after every command:
+`{"i":3,"t":"Jingle Bells.mp3","p":1,"v":12,"leds":1,"sh":0,"wifi":0,"free":1234567890}`
+- `i` track index (-1 none), `t` file name, `p` 1 playing / 0 paused, `v` volume,
+  `leds`, `sh` shuffle, `wifi` 0 off / 1 connecting / 2 connected, `free` bytes free on
+  the card (number, may exceed 32 bits).
+- When `wifi` is 2 add `"ip":"a.b.c.d"`. Optional `"err"`.
+- Must fit the negotiated MTU: request MTU 247; if the JSON is longer than MTU-3,
+  truncate `t` (never emit invalid JSON). Escape `"` and `\` in names.
+
+LIST: on `LIST`, one notification per track `idx|name`, then `END`. Paced from the main
+loop (not from the callback) so notifications are not dropped.
+
+## Wi-Fi and upload
+- `WIFI:ON`: pause playback, connect in station mode with the NVS credentials
+  (15 s timeout -> `wifi:0` + `"err":"wifi"`), start the HTTP server on port 80.
+- `POST /upload` multipart, one file field `file`. Accept only `.mp3` names made of
+  `[A-Za-z0-9_.-]`, max 63 chars; anything else -> 400. Header `X-Upload-Token` must
+  equal `UPLOAD_TOKEN` from secrets.h when that is non-empty, else 401. Check free space
+  (Content-Length + 5 MB margin) before writing -> 507. Write to `/natal/<name>.part`
+  and rename on success; delete the partial file on failure. Reply JSON
+  `{"ok":true,"name":"...","bytes":n}`. `GET /health` -> `{"ok":true,"free":n}`.
+- `WIFI:OFF` or 5 minutes without HTTP activity: stop server, Wi-Fi off, rescan
+  `/natal`, notify LIST + STATUS, stay paused.
+- Free space: `SD.totalBytes() - SD.usedBytes()`.
+
+## Web page (`web/public/index.html`)
+Single file, inline CSS/JS, no build step, no external requests. Portuguese UI, mobile
+first (Pixel, Chrome Android), Christmas look. Connect button ->
+`navigator.bluetooth.requestDevice({filters:[{name:'Comboio-Natal'}],
+optionalServices:[SERVICE]})`; subscribe STATUS and LIST; send `LIST`. Shows connection
+state, current track, prev / play-pause / next, volume slider (debounced `VOL:n`),
+clickable track list (`PLAYIDX:n`), LEDs and shuffle switches, free space. Auto-reconnect
+on `gattserverdisconnected`. Settings screen: SSID + password sent once to WIFICFG and
+then cleared from the DOM; never stored. Upload flow: pick `.mp3` -> `SPACE` -> block if
+size + 5 MB > free -> `WIFI:ON` -> wait for `ip` in STATUS -> `POST /api/upload`
+(multipart: `file`, `ip`) -> progress via WebSocket `/api/ws` -> `WIFI:OFF`. Shows a
+clear message when Web Bluetooth is unavailable (iPhone, non-HTTPS). PWA manifest.
+
+## Upload relay (`web/server`)
+Node 22, minimal dependencies (`ws`, `busboy`); tests with `node --test`.
+- `POST /api/upload`: streams the file to `http://<ip>/upload` without buffering it all
+  in memory, forwarding `X-Upload-Token` from env `UPLOAD_TOKEN`. `ip` must be a private
+  IPv4 address (10/8, 172.16/12, 192.168/16) — reject anything else with 400 (SSRF
+  guard). Max size from env `MAX_UPLOAD_MB` (default 50) -> 413. Only `.mp3`.
+- WebSocket `/api/ws?id=<uploadId>`: `{"type":"progress","sent":n,"total":n}`, then
+  `{"type":"done"}` or `{"type":"error","message":"..."}`.
+- `GET /api/health`.
+
+## Hosting
+`docker-compose.yml`: nginx (static `public/`, proxies `/api/` incl. WebSocket upgrade to
+the relay) bound to `127.0.0.1:8098`; HTTPS is provided by the host's Tailscale
+(`tailscale serve --bg 8098`), documented in the README, not run by compose. Containers
+run as non-root, read-only root filesystem where practical, images pinned by tag. The
+relay must reach the ESP32 on the home LAN.
