@@ -30,6 +30,10 @@ if [ -f web/server/package.json ] && [ "$MODE" != pre-commit ]; then
   step npm ci --prefix web/server
   step npm test --prefix web/server
 fi
+# Strict CSP: the inline <script>/<style> hashes must match web/nginx/default.conf
+if [ -f web/public/index.html ] && [ -f web/nginx/default.conf ] && [ "$MODE" != pre-commit ]; then
+  step scripts/csp-hashes.sh --check
+fi
 # PHP
 if [ -f composer.json ]; then
   [ -x vendor/bin/pint ] && step vendor/bin/pint --test

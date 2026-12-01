@@ -2,6 +2,8 @@
 .env
 .env.*
 !.env.example
+# local relay environment (copy web/relay.env.example -> web/relay.env)
+web/relay.env
 # analysis output
 .scannerwork/
 coverage/
