@@ -29,6 +29,8 @@ jobs:
             ~/.cache/pip
           key: pio-${{ runner.os }}-${{ hashFiles('**/platformio.ini') }}
           restore-keys: pio-${{ runner.os }}-
+      - name: install libpcre3 (cppcheck bundled with PlatformIO needs libpcre.so.3)
+        run: sudo apt-get update && (sudo apt-get install -y libpcre3 || echo "::warning::libpcre3 not available; pio check will be skipped")
       - name: install PlatformIO
         run: pip install --upgrade platformio
       - run: .devsecops/checks.sh ci

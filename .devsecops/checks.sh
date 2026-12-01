@@ -47,6 +47,19 @@ if [ -f Cargo.toml ]; then step cargo clippy -q -- -D warnings; step cargo test 
 # Flutter / Dart
 if [ -f pubspec.yaml ]; then step flutter analyze; step flutter test; fi
 
+# cppcheck via PlatformIO. Its bundled binary links against libpcre.so.3 (PCRE1), which recent
+# distributions no longer ship: when the binary cannot even start, warn loudly and skip instead of
+# failing with exit 127. Real findings still fail the build. CI installs libpcre3 so it really runs.
+pio_static_check() {
+  local pio="$1" dir="$2" bin="${PLATFORMIO_CORE_DIR:-$HOME/.platformio}/packages/tool-cppcheck/cppcheck"
+  if [ -x "$bin" ] && ! "$bin" --version >/dev/null 2>&1; then
+    echo "!! WARNING: static analysis SKIPPED: $bin cannot start ($("$bin" --version 2>&1 | head -1))." >&2
+    echo "!!          Install libpcre3 (provides libpcre.so.3) to run 'pio check'." >&2
+    return 0
+  fi
+  step "$pio" check -d "$dir" --fail-on-defect=high --skip-packages
+}
+
 # PlatformIO (ESP32 firmware): project at the root or in firmware/
 for PIO_DIR in . firmware; do
   [ -f "$PIO_DIR/platformio.ini" ] || continue
@@ -62,7 +75,7 @@ for PIO_DIR in . firmware; do
     fi
   fi
   # static analysis (cppcheck) on the full CI run only
-  if [ "$MODE" = ci ]; then step "$PIO" check -d "$PIO_DIR" --fail-on-defect=high --skip-packages; fi
+  if [ "$MODE" = ci ]; then pio_static_check "$PIO" "$PIO_DIR"; fi
 done
 
 [ "$ran" = 1 ] || echo "checks.sh: no stack detected yet - nothing to run ($MODE)"
