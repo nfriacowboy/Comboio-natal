@@ -25,6 +25,11 @@ if [ -f package.json ]; then
   has typecheck && step npm run -s typecheck
   has test && step npm test --silent
 fi
+# Node upload relay (web/server): full install + tests on pre-push and CI
+if [ -f web/server/package.json ] && [ "$MODE" != pre-commit ]; then
+  step npm ci --prefix web/server
+  step npm test --prefix web/server
+fi
 # PHP
 if [ -f composer.json ]; then
   [ -x vendor/bin/pint ] && step vendor/bin/pint --test
