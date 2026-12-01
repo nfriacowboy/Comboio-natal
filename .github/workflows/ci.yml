@@ -47,8 +47,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # Excluded rule: reviewed false positive, same entry as .semgrep-exceptions (used by the git hooks).
+      # web/nginx/default.conf forwards Upgrade/Connection only through a map that passes "websocket" and nothing else.
       - name: semgrep
-        run: docker run --rm -v "$PWD:/src" semgrep/semgrep semgrep scan --config p/default --error --metrics off /src
+        run: >-
+          docker run --rm -v "$PWD:/src" semgrep/semgrep semgrep scan --config p/default --error --metrics off
+          --exclude-rule generic.nginx.security.possible-h2c-smuggling.possible-nginx-h2c-smuggling /src
 
   dependencies:
     runs-on: ubuntu-latest
