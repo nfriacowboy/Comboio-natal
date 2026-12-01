@@ -456,6 +456,48 @@ void test_list_line() {
     TEST_ASSERT_EQUAL_STRING("END", protocol::listEnd());
 }
 
+void test_upload_name_valid() {
+    TEST_ASSERT_TRUE(protocol::isValidUploadName("a.mp3"));
+    TEST_ASSERT_TRUE(protocol::isValidUploadName("Song-01_test.MP3"));
+    TEST_ASSERT_TRUE(protocol::isValidUploadName("A_1-2.3.mp3"));
+    const std::string longest = std::string(59, 'a') + ".mp3"; // 63 bytes
+    TEST_ASSERT_EQUAL_UINT(63, longest.size());
+    TEST_ASSERT_TRUE(protocol::isValidUploadName(longest));
+}
+
+void test_upload_name_rejects_bad_names() {
+    const char *bad[] = {
+        "",
+        "a.wav",
+        "a.mp3.part",
+        "../a.mp3",
+        "a/b.mp3",
+        "a\\b.mp3",
+        ".a.mp3",
+        ".mp3",
+        "..mp3",
+        "a b.mp3",
+        "a..mp3",
+        "a.Mp3.bak",
+        "mp3",
+        "a.mp4",
+    };
+    for (const char *name : bad) {
+        TEST_ASSERT_FALSE_MESSAGE(protocol::isValidUploadName(name), name);
+    }
+    // 64 bytes, one over the limit.
+    const std::string tooLong = std::string(60, 'a') + ".mp3";
+    TEST_ASSERT_EQUAL_UINT(64, tooLong.size());
+    TEST_ASSERT_FALSE(protocol::isValidUploadName(tooLong));
+}
+
+void test_upload_name_rejects_utf8_and_space() {
+    TEST_ASSERT_FALSE(protocol::isValidUploadName("can\xC3\xA7\xC3\xA3o.mp3"));
+    TEST_ASSERT_FALSE(protocol::isValidUploadName("a b.mp3"));
+    TEST_ASSERT_FALSE(protocol::isValidUploadName("a\tb.mp3"));
+    TEST_ASSERT_FALSE(protocol::isValidUploadName("a\x7F.mp3"));
+}
+
 int main(int argc, char **argv) {
     (void)argc;
     (void)argv;
@@ -482,5 +524,8 @@ int main(int argc, char **argv) {
     RUN_TEST(test_status_utf8_truncation);
     RUN_TEST(test_status_escape_not_split);
     RUN_TEST(test_list_line);
+    RUN_TEST(test_upload_name_valid);
+    RUN_TEST(test_upload_name_rejects_bad_names);
+    RUN_TEST(test_upload_name_rejects_utf8_and_space);
     return UNITY_END();
 }

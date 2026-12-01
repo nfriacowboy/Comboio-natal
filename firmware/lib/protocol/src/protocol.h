@@ -46,6 +46,10 @@ Command parseCommand(const uint8_t *data, std::size_t len);
 bool parseWifiCfg(const uint8_t *data, std::size_t len, std::string &ssid,
                   std::string &pass, const char *&error);
 
+// Upload name guard for POST /upload: only [A-Za-z0-9_.-], 5..63 chars, ends
+// with .mp3 (case-insensitive), no leading dot and no "..".
+bool isValidUploadName(const std::string &name);
+
 struct Status {
     int32_t index = -1;
     std::string track;

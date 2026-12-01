@@ -197,11 +197,7 @@ void Player::setShuffle(bool on) {
     markChanged();
 }
 
-bool Player::takeChanged() {
-    const bool changed = changed_;
-    changed_ = false;
-    return changed;
-}
+bool Player::takeChanged() { return changed_.exchange(false); }
 
 const char *Player::takeError() {
     const char *error = error_;
@@ -271,12 +267,26 @@ bool Player::startTrack(int index) {
     return true;
 }
 
+void Player::adjustFreeBytes(int64_t delta) {
+    uint64_t current = freeBytes_.load();
+    uint64_t next = current;
+    do {
+        if (delta < 0) {
+            const uint64_t used = static_cast<uint64_t>(-delta);
+            next = used > current ? 0 : current - used;
+        } else {
+            next = current + static_cast<uint64_t>(delta);
+        }
+    } while (!freeBytes_.compare_exchange_weak(current, next));
+    markChanged();
+}
+
 void Player::refreshFreeSpace() {
-    freeBytes_ = sdReady_ ? SD.totalBytes() - SD.usedBytes() : 0;
+    freeBytes_.store(sdReady_ ? SD.totalBytes() - SD.usedBytes() : 0);
 }
 
 void Player::markChanged() {
-    changed_ = true;
+    changed_.store(true);
     logState();
 }
 
@@ -284,7 +294,7 @@ void Player::logState() const {
     Serial.printf("[player] idx=%d \"%s\" playing=%d vol=%u sh=%d free=%llu\n",
                   index(), trackName().c_str(), playing_ ? 1 : 0,
                   static_cast<unsigned>(volume_), shuffle() ? 1 : 0,
-                  static_cast<unsigned long long>(freeBytes_));
+                  static_cast<unsigned long long>(freeBytes_.load()));
 }
 
 std::string Player::baseName(const char *path) {

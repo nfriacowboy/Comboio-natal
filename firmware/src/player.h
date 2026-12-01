@@ -7,6 +7,7 @@
 #include <SPI.h>
 
 #include <cstdint>
+#include <atomic>
 #include <string>
 
 #include "config.h"
@@ -22,6 +23,10 @@ class Player {
 
     // Relists /natal (mp3 names, sorted) and refreshes the cached free space.
     void rescan();
+
+    // Adjusts the cached free space after an upload (no FAT walk); the full
+    // refresh happens on rescan.
+    void adjustFreeBytes(int64_t delta);
 
     void play();
     void pause();
@@ -40,7 +45,7 @@ class Player {
     bool isPlaying() const { return playing_; }
     uint8_t volume() const { return volume_; }
     bool shuffle() const { return playlist_.shuffle(); }
-    uint64_t freeBytes() const { return freeBytes_; }
+    uint64_t freeBytes() const { return freeBytes_.load(); }
     // Current decoder sample rate; call from the main loop only.
     uint32_t sampleRate() { return audio_.getSampleRate(); }
     size_t trackCount() const { return playlist_.size(); }
@@ -72,9 +77,11 @@ class Player {
     bool sdReady_ = false;
     bool loaded_ = false;
     bool playing_ = false;
-    bool changed_ = false;
+    // Written from loop() and by the HTTP task (adjustFreeBytes), read by both.
+    std::atomic<bool> changed_{false};
     uint8_t volume_ = config::VOLUME_DEFAULT;
-    uint64_t freeBytes_ = 0;
+    // 64-bit: not atomic on the ESP32, and the HTTP task updates it.
+    std::atomic<uint64_t> freeBytes_{0};
     // Set by the audio info callback (evt_eof), acted on in loop().
     volatile bool eofPending_ = false;
     // Decode-failure bookkeeping (SPEC: stop paused after one failing pass).

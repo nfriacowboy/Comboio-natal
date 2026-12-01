@@ -245,6 +245,37 @@ bool parseWifiCfg(const uint8_t *data, std::size_t len, std::string &ssid,
     return true;
 }
 
+bool isValidUploadName(const std::string &name) {
+    constexpr std::size_t kMinNameLen = 5;  // "a.mp3"
+    constexpr std::size_t kMaxNameLen = 63;
+    if (name.size() < kMinNameLen || name.size() > kMaxNameLen) {
+        return false;
+    }
+    if (name.front() == '.') {
+        return false;
+    }
+    if (name.find("..") != std::string::npos ||
+        name.find('/') != std::string::npos ||
+        name.find('\\') != std::string::npos) {
+        return false;
+    }
+    for (char ch : name) {
+        const unsigned char c = static_cast<unsigned char>(ch);
+        const bool allowed = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
+                             (c >= '0' && c <= '9') || c == '_' || c == '.' ||
+                             c == '-';
+        if (!allowed) {
+            return false;
+        }
+    }
+    const auto lower = [](unsigned char c) {
+        return (c >= 'A' && c <= 'Z') ? static_cast<unsigned char>(c + 32) : c;
+    };
+    const std::size_t n = name.size();
+    return name[n - 4] == '.' && lower(static_cast<unsigned char>(name[n - 3])) == 'm' &&
+           lower(static_cast<unsigned char>(name[n - 2])) == 'p' && name[n - 1] == '3';
+}
+
 std::string buildStatus(const Status &status, std::size_t maxBytes) {
     const std::string head = statusHead(status);
     const std::string tail = statusTail(status);
