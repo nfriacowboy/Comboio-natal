@@ -22,7 +22,7 @@ style refactor perf test build ci chore revert security`. The `commit-msg` hook 
 2. **Branch** from `develop`: `git switch -c feature/12-password-reset develop`.
 3. **Tests first**: write the failing tests for the acceptance criteria.
 4. **Implement** until they pass. Hooks run on every commit: secret scan, lint, fast tests.
-5. **Verify** before the PR: `devsecops check . ci`, `devsecops scan .`, `devsecops sonar-scan .` (quality gate
+5. **Verify** before the PR: `devsecops check . ci`, `devsecops scan .`, `pio check` (cppcheck
    must pass, no new security hotspots left unreviewed).
 6. **Pull request** to `develop` using the template; CI (`tests`, `secrets`, `sast`, `dependencies`) must pass;
    security-relevant changes get the `security:review-required` label and a security review.
