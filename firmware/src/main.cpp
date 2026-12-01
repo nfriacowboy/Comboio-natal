@@ -7,12 +7,14 @@
 #include "leds.h"
 #include "player.h"
 #include "settings.h"
+#include "wifi_upload.h"
 
 namespace {
 
 Player player;
+WifiUpload wifi(player);
 Leds leds;
-BleService ble(player);
+BleService ble(player, wifi);
 Settings settings;
 
 #ifdef COMBOIO_SERIAL_DEBUG
@@ -67,6 +69,7 @@ void setup() {
 void loop() {
     // No delay(): the main loop must never block.
     player.loop();
+    wifi.loop();
     leds.setSampleRate(player.sampleRate());
     leds.setEnabled(ble.leds());
     leds.setPlaying(player.isPlaying());

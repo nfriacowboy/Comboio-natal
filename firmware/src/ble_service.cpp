@@ -12,6 +12,7 @@
 
 #include "config.h"
 #include "player.h"
+#include "wifi_upload.h"
 
 namespace {
 
@@ -73,9 +74,15 @@ class BleService::WifiCallbacks : public NimBLECharacteristicCallbacks {
 
     void onWrite(NimBLECharacteristic *characteristic, NimBLEConnInfo &) override {
         // No local copy: hand the host task's value to the shared buffer before
-        // clearing the characteristic value.
+        // clearing the characteristic value. SPEC: overwrite it with zeros of
+        // the same length first.
         const NimBLEAttValue &value = characteristic->getValue();
         owner_->enqueueWifiCfg(value.data(), value.size());
+        const std::size_t len =
+            value.size() > kWifiCfgMaxLen ? kWifiCfgMaxLen : value.size();
+        uint8_t zeros[kWifiCfgMaxLen] = {};
+        characteristic->setValue(zeros, len);
+        std::memset(zeros, 0, sizeof zeros);
         characteristic->setValue("");
     }
 
@@ -85,7 +92,8 @@ class BleService::WifiCallbacks : public NimBLECharacteristicCallbacks {
 
 // ---------------------------------------------------------------------------
 
-BleService::BleService(Player &player) : player_(player) {}
+BleService::BleService(Player &player, WifiUpload &wifi)
+    : player_(player), wifi_(wifi) {}
 
 void BleService::begin() {
     cmdQueue_ = xQueueCreate(kCmdQueueLength, sizeof(CmdItem));
@@ -236,6 +244,17 @@ void BleService::loop() {
         pendingErr_ = playerErr;
         statusPending_ = true;
     }
+    if (wifi_.takeChanged()) {
+        statusPending_ = true;
+    }
+    if (const char *wifiErr = wifi_.takeError()) {
+        pendingErr_ = wifiErr;
+        statusPending_ = true;
+    }
+    if (wifi_.takeListRequest()) {
+        startList();
+        statusPending_ = true;
+    }
     processCommand();
     processWifiCfg();
     if (listActive_) {
@@ -299,6 +318,21 @@ void BleService::processCommand() {
 }
 
 void BleService::execute(const protocol::Command &command) {
+    // Playback stays paused while the upload Wi-Fi is on (SPEC).
+    if (wifi_.state() != WifiUpload::kOff) {
+        switch (command.type) {
+        case protocol::CmdType::Play:
+        case protocol::CmdType::Next:
+        case protocol::CmdType::Prev:
+        case protocol::CmdType::PlayIdx:
+            pendingErr_ = "wifi";
+            statusPending_ = true;
+            return;
+        default:
+            break;
+        }
+    }
+
     const char *error = nullptr;
     switch (command.type) {
     case protocol::CmdType::Play:
@@ -334,7 +368,11 @@ void BleService::execute(const protocol::Command &command) {
         player_.setShuffle(command.value != 0);
         break;
     case protocol::CmdType::Wifi:
-        error = "unavailable"; // slice 4 adds the Wi-Fi upload mode
+        if (command.value != 0) {
+            error = wifi_.on();
+        } else {
+            wifi_.off(); // the LIST request is picked up in loop()
+        }
         break;
     case protocol::CmdType::Space:
         break; // free space is already cached in the player
@@ -391,8 +429,10 @@ void BleService::processWifiCfg() {
 }
 
 void BleService::onWifiCredentials(std::string &ssid, std::string &pass) {
-    // Slice 4 persists the credentials in NVS and starts the upload Wi-Fi.
-    // Until then they are wiped and never logged.
+    // Stored in NVS; never logged and never echoed back in STATUS.
+    if (!wifi_.storeCredentials(ssid, pass)) {
+        pendingErr_ = "wificfg";
+    }
     std::fill(ssid.begin(), ssid.end(), '\0');
     std::fill(pass.begin(), pass.end(), '\0');
     ssid.clear();
@@ -431,8 +471,11 @@ std::string BleService::buildStatusJson(const char *err) const {
     status.volume = player_.volume();
     status.leds = leds_;
     status.shuffle = player_.shuffle();
-    status.wifi = 0; // slice 4
+    status.wifi = wifi_.state();
     status.freeBytes = player_.freeBytes();
+    if (status.wifi == WifiUpload::kConnected) {
+        status.ip = wifi_.ip();
+    }
     if (err != nullptr) {
         status.err = err;
     }

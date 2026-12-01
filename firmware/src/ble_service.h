@@ -13,12 +13,13 @@
 #include "protocol.h"
 
 class Player;
+class WifiUpload;
 class NimBLEServer;
 class NimBLECharacteristic;
 
 class BleService {
   public:
-    explicit BleService(Player &player);
+    BleService(Player &player, WifiUpload &wifi);
 
     void begin();
     // Reacts to connection events, drains one queued command per call and paces
@@ -63,7 +64,7 @@ class BleService {
     void processCommand();
     void processWifiCfg();
     void execute(const protocol::Command &command);
-    // Slice 4 stores the credentials in NVS; for now they are wiped.
+    // Stores the credentials in NVS and wipes every temporary (slice 4.1).
     void onWifiCredentials(std::string &ssid, std::string &pass);
 
     void sendStatus();
@@ -75,6 +76,7 @@ class BleService {
     uint16_t peerMtu() const;
 
     Player &player_;
+    WifiUpload &wifi_;
     NimBLEServer *server_ = nullptr;
     NimBLECharacteristic *wifiChar_ = nullptr;
     NimBLECharacteristic *statusChar_ = nullptr;
