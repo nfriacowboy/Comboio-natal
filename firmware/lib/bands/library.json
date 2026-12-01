@@ -1,0 +1,8 @@
+{
+  "name": "bands",
+  "version": "0.1.0",
+  "description": "FFT band energies and LED level normalisation (pure C++17)",
+  "build": {
+    "srcDir": "src"
+  }
+}
