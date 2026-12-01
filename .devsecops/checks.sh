@@ -45,7 +45,13 @@ for PIO_DIR in . firmware; do
   # host-side unit tests (fast), only when an [env:native] exists
   if grep -Eq '^\[env:native\]' "$PIO_DIR/platformio.ini"; then step "$PIO" test -d "$PIO_DIR" -e native; fi
   # firmware build on pre-push and CI
-  if [ "$MODE" != pre-commit ]; then step "$PIO" run -d "$PIO_DIR"; fi
+  if [ "$MODE" != pre-commit ]; then
+    step "$PIO" run -d "$PIO_DIR"
+    # the LED tap must override the audio library's weak stub
+    if grep -q 'audio_process_raw_samples' "$PIO_DIR"/src/*.cpp 2>/dev/null; then
+      step scripts/check-audio-hook.sh "$PIO_DIR"
+    fi
+  fi
   # static analysis (cppcheck) on the full CI run only
   if [ "$MODE" = ci ]; then step "$PIO" check -d "$PIO_DIR" --fail-on-defect=high --skip-packages; fi
 done
