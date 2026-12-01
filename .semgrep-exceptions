@@ -1,0 +1,1 @@
+generic.nginx.security.possible-h2c-smuggling.possible-nginx-h2c-smuggling | web/nginx/default.conf | 2026-12-01 | False positive: Upgrade/Connection are map-computed and empty unless the client sends Upgrade: websocket
