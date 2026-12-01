@@ -1,5 +1,5 @@
 # CI (dev_env DevSecOps kit). Job names are the required status checks on main/develop:
-# tests, secrets, sast, dependencies, process. SonarQube runs locally (devsecops sonar-scan) - it is not reachable from CI.
+# tests, secrets, sast, dependencies, process. The tests job builds the PlatformIO firmware (pio run / test / check).
 name: ci
 on:
   pull_request:
@@ -17,7 +17,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      # Add the toolchain setup for the stack here (actions/setup-python, setup-node, setup-go, ...)
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: "3.12" }
+      - name: cache PlatformIO
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.platformio
+            ~/.cache/pip
+          key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini') }}
+          restore-keys: pio-${{ runner.os }}-
+      - name: install PlatformIO
+        run: pip install --upgrade platformio
       - run: .devsecops/checks.sh ci
 
   secrets:
