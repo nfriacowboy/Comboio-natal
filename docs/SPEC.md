@@ -34,12 +34,14 @@ docs/                     PLAN, SPEC, ANALISE, LIGACOES (wiring), CARTAO_SD
 ## Firmware toolchain
 - PlatformIO env `esp32s3`: board `esp32-s3-devkitc-1`, framework arduino with
   **Arduino-ESP32 core 3.x**. The stock `espressif32` platform ships core 2.x, so use the
-  pioarduino platform release (pin an exact release URL/tag, not `stable`).
+  pioarduino platform release (pin an exact release URL/tag, not `stable`). Pinned:
+  pioarduino `55.03.313` (Arduino core 3.3.13, ESP-IDF 5.5.6). Do not move to core 4.x
+  (pioarduino 61.x) without a decision.
 - 8 MB flash, partition table `default_8MB.csv`, PSRAM enabled
   (`board_build.arduino.memory_type = qio_qspi`, `-DBOARD_HAS_PSRAM`), USB CDC not
   required (UART bridge).
-- Libraries, pinned to exact versions in `lib_deps`: schreibfaz1/ESP32-audioI2S,
-  h2zero/NimBLE-Arduino, and an FFT lib only if `lib/bands` does not implement its own
+- Libraries, pinned to exact versions in `lib_deps`: schreibfaul1/ESP32-audioI2S 4.0.1,
+  h2zero/NimBLE-Arduino 2.5.2, and an FFT lib only if `lib/bands` does not implement its own
   (preferred: Goertzel or a small fixed-size FFT in pure C++ so it is testable natively).
   Upload endpoint: the core's `WebServer` (no extra dependency).
 - Env `native`: `platform = native`, Unity, builds only `lib/` + `test/`.
@@ -51,9 +53,16 @@ docs/                     PLAN, SPEC, ANALISE, LIGACOES (wiring), CARTAO_SD
 - Volume 0–21 (library scale), default 10, persisted in NVS together with shuffle and
   LEDs on/off.
 - End of track -> next (shuffle-aware, wraps around). `PREV` at track 0 wraps to last.
+  ESP32-audioI2S 4.0.1 has no weak `audio_eof_mp3`: end of track arrives through
+  `Audio::audio_info_callback` with `msg.e == evt_eof`; the callback only sets a flag.
+- A track that fails to open or decode is skipped. After one full pass of the list with
+  only failures the player stops (paused) and STATUS carries `"err":"decode"` instead of
+  cycling forever.
 - Shuffle: random order without repeating a track until all have played.
-- LEDs: tap the decoded PCM via the library's sample hook (confirm the exact hook name
-  and signature in the installed version), copy 512-sample mono blocks to a queue, and
+- LEDs: tap the decoded PCM via the library's weak hook
+  `audio_process_raw_samples(int32_t* outBuff, int16_t validSamples)` (pre-volume, so the
+  LEDs do not depend on the volume setting). Do not use the library's `evt_spectrum`/`evt_vu`;
+  the analysis is our own in `lib/bands` so it is testable natively. Copy 512-sample mono blocks to a queue, and
   analyse them in a FreeRTOS task pinned to core 0 (audio stays on core 1). Bands: bass
   20–250 Hz, mid 250–2000 Hz, treble 2–8 kHz. Normalise each band against a moving
   average with decay, map to 8-bit PWM with `ledcAttach`/`ledcWrite`. Peak LED flashes
@@ -61,7 +70,7 @@ docs/                     PLAN, SPEC, ANALISE, LIGACOES (wiring), CARTAO_SD
 
 ## BLE protocol
 Device name `Comboio-Natal`. Re-advertise after disconnect. Security: bonding + MITM +
-secure connections, static 6-digit passkey `BLE_PASSKEY` from secrets.h (display-only IO
+secure connections, static 6-digit passkey `BLE_PASSKEY` (`uint32_t`) from secrets.h (display-only IO
 capability). All characteristics below require an encrypted, authenticated link.
 
 | Item | UUID | Properties |
@@ -103,7 +112,8 @@ loop (not from the callback) so notifications are not dropped.
   `{"ok":true,"name":"...","bytes":n}`. `GET /health` -> `{"ok":true,"free":n}`.
 - `WIFI:OFF` or 5 minutes without HTTP activity: stop server, Wi-Fi off, rescan
   `/natal`, notify LIST + STATUS, stay paused.
-- Free space: `SD.totalBytes() - SD.usedBytes()`.
+- Free space: `SD.totalBytes() - SD.usedBytes()`. `usedBytes()` walks the FAT, so the value
+  is cached and refreshed only in `begin()`, `rescan()` and after an upload.
 
 ## Web page (`web/public/index.html`)
 Single file, inline CSS/JS, no build step, no external requests. Portuguese UI, mobile
