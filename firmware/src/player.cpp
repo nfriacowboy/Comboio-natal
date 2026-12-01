@@ -34,7 +34,10 @@ void Player::begin(uint8_t volume, bool shuffle) {
         playlist_.setShuffle(true, esp_random());
     }
     if (trackCount() > 0) {
-        playlist_.select(0);
+        // SPEC: with shuffle saved on, boot starts on a random track.
+        const size_t start =
+            playlist_.shuffle() ? static_cast<size_t>(esp_random() % trackCount()) : 0;
+        playlist_.select(start);
         startCurrentWithRetries();
     }
 }

@@ -41,6 +41,8 @@ class Player {
     uint8_t volume() const { return volume_; }
     bool shuffle() const { return playlist_.shuffle(); }
     uint64_t freeBytes() const { return freeBytes_; }
+    // Current decoder sample rate; call from the main loop only.
+    uint32_t sampleRate() { return audio_.getSampleRate(); }
     size_t trackCount() const { return playlist_.size(); }
     std::string trackName(size_t index) const { return playlist_.name(index); }
 

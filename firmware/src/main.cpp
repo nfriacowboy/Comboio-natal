@@ -4,12 +4,14 @@
 
 #include "ble_service.h"
 #include "config.h"
+#include "leds.h"
 #include "player.h"
 #include "settings.h"
 
 namespace {
 
 Player player;
+Leds leds;
 BleService ble(player);
 Settings settings;
 
@@ -57,6 +59,7 @@ void setup() {
     Serial.println("Comboio de Natal - boot");
     settings.begin();
     player.begin(settings.volume(), settings.shuffle());
+    leds.begin();
     ble.setLeds(settings.leds());
     ble.begin();
 }
@@ -64,6 +67,9 @@ void setup() {
 void loop() {
     // No delay(): the main loop must never block.
     player.loop();
+    leds.setSampleRate(player.sampleRate());
+    leds.setEnabled(ble.leds());
+    leds.setPlaying(player.isPlaying());
     ble.loop();
     settings.update(player.volume(), player.shuffle(), ble.leds());
     settings.loop();
