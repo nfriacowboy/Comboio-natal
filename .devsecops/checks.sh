@@ -47,14 +47,26 @@ if [ -f Cargo.toml ]; then step cargo clippy -q -- -D warnings; step cargo test 
 # Flutter / Dart
 if [ -f pubspec.yaml ]; then step flutter analyze; step flutter test; fi
 
-# cppcheck via PlatformIO. Its bundled binary links against libpcre.so.3 (PCRE1), which recent
-# distributions no longer ship: when the binary cannot even start, warn loudly and skip instead of
-# failing with exit 127. Real findings still fail the build. CI installs libpcre3 so it really runs.
+# Static analysis (cppcheck) of the project's own firmware sources.
+# Preferred: a system cppcheck run directly on src/, lib/ and include/ (library headers are not parsed:
+# the cppcheck 2.11 bundled with PlatformIO segfaults on ESP32-audioI2S and reports a syntax error inside
+# NimBLE's headers, neither of which is this project's code). Any error, warning, performance or
+# portability finding fails the build.
+# Fallback: `pio check`, when its bundled binary can start (it needs libpcre.so.3).
+# When neither can run, warn loudly and skip instead of failing with exit 127.
 pio_static_check() {
   local pio="$1" dir="$2" bin="${PLATFORMIO_CORE_DIR:-$HOME/.platformio}/packages/tool-cppcheck/cppcheck"
+  if command -v cppcheck >/dev/null 2>&1; then
+    local inc=() d
+    for d in "$dir"/include "$dir"/lib/*/src; do [ -d "$d" ] && inc+=(-I "$d"); done
+    step cppcheck --enable=warning,performance,portability --inline-suppr --std=c++17 --language=c++ \
+      --error-exitcode=1 --suppress=missingInclude --suppress=missingIncludeSystem -q \
+      "${inc[@]}" "$dir/src" "$dir/lib"
+    return
+  fi
   if [ -x "$bin" ] && ! "$bin" --version >/dev/null 2>&1; then
-    echo "!! WARNING: static analysis SKIPPED: $bin cannot start ($("$bin" --version 2>&1 | head -1))." >&2
-    echo "!!          Install libpcre3 (provides libpcre.so.3) to run 'pio check'." >&2
+    echo "!! WARNING: static analysis SKIPPED: no system cppcheck, and $bin cannot start ($("$bin" --version 2>&1 | head -1))." >&2
+    echo "!!          Install cppcheck (e.g. apt install cppcheck) to run it." >&2
     return 0
   fi
   step "$pio" check -d "$dir" --fail-on-defect=high --skip-packages
