@@ -78,7 +78,21 @@ jobs:
             release/[0-9]*.[0-9]*.[0-9]*|hotfix/[0-9]*.[0-9]*.[0-9]*) [ "$BASE_REF" = main ] || [ "$BASE_REF" = develop ] || err "$HEAD_REF must target main or develop" ;;
             main) [ "$BASE_REF" = develop ] || err "main may only be merged back into develop" ;;
             dependabot/*) [ "$BASE_REF" = develop ] || err "dependabot updates must target develop" ;;
-            *) err "branch '$HEAD_REF' is not a gitflow name" ;;
+            *)
+              # project-specific globs, same file the pre-push hook reads (single source of truth)
+              extra=0
+              if [ -f .devsecops/branches ]; then
+                while IFS= read -r pat || [ -n "$pat" ]; do
+                  case "$pat" in ''|'#'*) continue ;; esac
+                  # shellcheck disable=SC2254  # pat is a glob on purpose
+                  case "$HEAD_REF" in $pat) extra=1; break ;; esac
+                done < .devsecops/branches
+              fi
+              if [ "$extra" = 1 ]; then
+                [ "$BASE_REF" = develop ] || err "$HEAD_REF must target develop"
+              else
+                err "branch '$HEAD_REF' is not a gitflow name and is not listed in .devsecops/branches"
+              fi ;;
           esac
           git log --format=%s "origin/$BASE_REF..HEAD" | while IFS= read -r subj; do
             case "$subj" in Merge\ *|Revert\ *) continue ;; esac
