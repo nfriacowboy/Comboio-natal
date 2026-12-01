@@ -1,0 +1,14 @@
+# secrets and local config
+.env
+.env.*
+!.env.example
+# analysis output
+.scannerwork/
+coverage/
+coverage.xml
+*.log
+# OS / editors
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json

@@ -1,0 +1,40 @@
+# OpenSpec (https://github.com/Fission-AI/OpenSpec) - spec-driven development, set up by the dev_env DevSecOps kit.
+# Live specs: openspec/specs/<capability>/spec.md. One change per GitHub issue: openspec/changes/<NNN>-<slug>/.
+schema: spec-driven
+
+# Project principles every artifact must respect (the project's "constitution").
+# The architect extends this with the stack and project-specific constraints after the design phase.
+context: |
+  Project: comboio_natal
+  Requirements live in docs/requirements/SRS.md with IDs REQ-NNN; architecture in docs/architecture.md and ADRs in
+  docs/adr/; threat model in docs/security/. Artifacts reference these instead of repeating them.
+  Process: gitflow (feature/<issue>-<slug> from develop, PR to develop), Conventional Commits, tests before code,
+  and the dev_env security gates (devsecops check/scan/sonar-scan) before every pull request.
+  Security and privacy by default: validate input, authorise every request, no secrets in code, minimise personal data.
+  Write every artifact in English.
+
+rules:
+  proposal:
+    - "Start with the GitHub issue (#N) and the requirement IDs (REQ-NNN) this change implements"
+    - "State what is out of scope"
+    - "Flag security- or privacy-relevant changes explicitly (they get the security:review-required label)"
+  specs:
+    - "Every requirement uses SHALL/MUST and has at least one Scenario with WHEN/THEN"
+    - "Cover error and edge cases as scenarios, not only the happy path"
+  design:
+    - "Link the ADRs it depends on; a new significant decision needs a new ADR in docs/adr/"
+    - "Include a short security section: trust boundaries, input validation, authorisation, data handled"
+  tasks:
+    - "Order: tests first (one per scenario), then implementation, then docs"
+    - "Each task is at most half a day of work"
+    - "The last tasks are always: run devsecops check . ci, devsecops scan ., devsecops sonar-scan . and fix findings"
+
+operations:
+  apply:
+    guidance:
+      - "Work on the issue's gitflow branch (feature/<NNN>-<slug>), never on develop or main"
+      - "Commit with Conventional Commits referencing the issue; never use --no-verify"
+      - "Tick a task only when its tests pass"
+  archive:
+    guidance:
+      - "Archive in the same pull request as the code, after the security gates pass, so specs and code merge together"

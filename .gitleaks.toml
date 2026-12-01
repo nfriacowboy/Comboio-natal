@@ -1,0 +1,12 @@
+# gitleaks config (dev_env DevSecOps kit). Default rules + project allow-list for reviewed false positives.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Reviewed false positives - add a reason for each entry"
+paths = [
+    '''(^|/)\.env\.example$''',
+    '''(^|/)node_modules/''',
+    '''(^|/)vendor/''',
+    '''(^|/)\.scannerwork/''',
+]

@@ -1,0 +1,98 @@
+# CI (dev_env DevSecOps kit). Job names are the required status checks on main/develop:
+# tests, secrets, sast, dependencies, process. SonarQube runs locally (devsecops sonar-scan) - it is not reachable from CI.
+name: ci
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main, "release/**", "hotfix/**"]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # Add the toolchain setup for the stack here (actions/setup-python, setup-node, setup-go, ...)
+      - run: .devsecops/checks.sh ci
+
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { fetch-depth: 0 }
+      - name: gitleaks (full history)
+        run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest detect --source /repo --redact --no-banner $( [ -f .gitleaks.toml ] && echo --config /repo/.gitleaks.toml )
+
+  sast:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: semgrep
+        run: docker run --rm -v "$PWD:/src" semgrep/semgrep semgrep scan --config p/default --error --metrics off /src
+
+  dependencies:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: trivy fs (HIGH, CRITICAL)
+        run: docker run --rm -v "$PWD:/src" aquasec/trivy:latest fs --exit-code 1 --severity HIGH,CRITICAL --scanners vuln,secret,misconfig /src
+
+  # Process conformance (pull requests): gitflow branch/base, Conventional Commits, issue reference,
+  # PR checklist answered, OpenSpec specs valid and updated with the code (one PR per unit: each unit updates its
+  # active change; the PR that closes the issue archives it). Label `no-spec` skips the spec check.
+  process:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: "22.23.4" }
+      - name: process checks
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          BASE_REF: ${{ github.base_ref }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: |
+          set -euo pipefail
+          fail=0; err() { echo "::error::$1"; fail=1; }
+          case "$HEAD_REF" in
+            feature/?*|bugfix/?*|chore/?*|docs/?*|ci/?*) [ "$BASE_REF" = develop ] || err "$HEAD_REF must target develop" ;;
+            release/[0-9]*.[0-9]*.[0-9]*|hotfix/[0-9]*.[0-9]*.[0-9]*) [ "$BASE_REF" = main ] || [ "$BASE_REF" = develop ] || err "$HEAD_REF must target main or develop" ;;
+            main) [ "$BASE_REF" = develop ] || err "main may only be merged back into develop" ;;
+            dependabot/*) [ "$BASE_REF" = develop ] || err "dependabot updates must target develop" ;;
+            *) err "branch '$HEAD_REF' is not a gitflow name" ;;
+          esac
+          git log --format=%s "origin/$BASE_REF..HEAD" | while IFS= read -r subj; do
+            case "$subj" in Merge\ *|Revert\ *) continue ;; esac
+            printf '%s' "$subj" | grep -Eq '^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert|security)(\([a-z0-9._/-]+\))?!?: .{3,}$' \
+              || { echo "::error::commit is not Conventional Commits: $subj"; exit 1; }
+          done || fail=1
+          case "$HEAD_REF" in
+            feature/*|bugfix/*) printf '%s' "$PR_BODY" | grep -Eq '#[0-9]+' || err "the PR body must reference its issue (Refs #N, or Closes #N on the last unit)" ;;
+          esac
+          printf '%s' "$PR_BODY" | grep -Eq '^- \[ \]' && err "the PR checklist has unanswered items"
+          if [ -d openspec ]; then
+            npx -y @fission-ai/openspec@1.14.1 validate --all --no-interactive || err "openspec validate failed"
+            case "$HEAD_REF" in feature/*|bugfix/*)
+              case ",$PR_LABELS," in *,no-spec,*) ;; *)
+                changed=$(git diff --name-only "origin/$BASE_REF...HEAD")
+                # one PR per unit: a unit updates its active change (tasks.md, delta specs); the PR that closes
+                # the issue archives the change
+                if printf '%s' "$PR_BODY" | grep -Eiq '\b(close[sd]?|fix(e[sd])?|resolve[sd]?) #[0-9]+'; then
+                  printf '%s\n' "$changed" | grep -Eq '^openspec/(specs/|changes/archive/)' \
+                    || err "this PR closes its issue but archives no OpenSpec change (archive it with the code, or label no-spec)"
+                else
+                  printf '%s\n' "$changed" | grep -Eq '^openspec/(specs/|changes/)' \
+                    || err "no OpenSpec change updated in this PR (tick the unit in its change's tasks.md, or label no-spec)"
+                fi ;;
+              esac ;;
+            esac
+          fi
+          exit $fail
