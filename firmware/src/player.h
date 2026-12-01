@@ -1,0 +1,72 @@
+// SD card playback of /natal with ESP32-audioI2S (slice 1.3).
+#pragma once
+
+#include <Arduino.h>
+#include <Audio.h>
+#include <SD.h>
+#include <SPI.h>
+
+#include <cstdint>
+#include <string>
+
+#include "config.h"
+#include "playlist.h"
+
+class Player {
+  public:
+    Player();
+
+    void begin();
+    void loop();
+
+    // Relists /natal (mp3 names, sorted) and refreshes the cached free space.
+    void rescan();
+
+    void play();
+    void pause();
+    void togglePause();
+    // New index (or the one playback settled on); -1 when the list is empty.
+    int next();
+    int prev();
+    // False when the index is out of range.
+    bool playIndex(size_t index);
+
+    void setVolume(uint8_t volume);
+    void setShuffle(bool on);
+
+    int index() const { return playlist_.current(); }
+    std::string trackName() const;
+    bool isPlaying() const { return playing_; }
+    uint8_t volume() const { return volume_; }
+    bool shuffle() const { return playlist_.shuffle(); }
+    uint64_t freeBytes() const { return freeBytes_; }
+    size_t trackCount() const { return playlist_.size(); }
+    std::string trackName(size_t index) const { return playlist_.name(index); }
+
+    // True once after any change of index, playing, volume, shuffle or count.
+    bool takeChanged();
+
+  private:
+    static void onAudioInfo(Audio::msg_t msg);
+    static Player *instance_;
+
+    // Starts the current track, skipping forward while connecttoFS fails;
+    // gives up after trackCount() attempts (stays paused).
+    bool startCurrentWithRetries();
+    bool startTrack(int index);
+    void refreshFreeSpace();
+    void markChanged();
+    void logState() const;
+    static std::string baseName(const char *path);
+
+    Audio audio_;
+    Playlist playlist_;
+    bool sdReady_ = false;
+    bool loaded_ = false;
+    bool playing_ = false;
+    bool changed_ = false;
+    uint8_t volume_ = config::VOLUME_DEFAULT;
+    uint64_t freeBytes_ = 0;
+    // Set by the audio info callback (evt_eof), acted on in loop().
+    volatile bool eofPending_ = false;
+};

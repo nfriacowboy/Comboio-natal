@@ -78,6 +78,15 @@ void Playlist::sort() {
     }
 }
 
+int Playlist::indexOf(const std::string &name) const {
+    for (std::size_t i = 0; i < tracks_.size(); ++i) {
+        if (tracks_[i] == name) {
+            return static_cast<int>(i);
+        }
+    }
+    return kNoTrack;
+}
+
 bool Playlist::select(std::size_t index) {
     if (index >= tracks_.size()) {
         return false;

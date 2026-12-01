@@ -27,6 +27,8 @@ class Playlist {
 
     // Current index, -1 when empty.
     int current() const { return current_; }
+    // Index of an exact track name, -1 when absent.
+    int indexOf(const std::string &name) const;
     // False (and unchanged) when out of range.
     bool select(std::size_t index);
     // New index, -1 when empty; sequential navigation wraps around.

@@ -191,6 +191,19 @@ void test_add_while_shuffled() {
     TEST_ASSERT_EQUAL_UINT(3, cycle.size());
 }
 
+void test_index_of() {
+    Playlist p;
+    TEST_ASSERT_EQUAL_INT(-1, p.indexOf("a.mp3"));
+    p.add("b.mp3");
+    p.add("A.mp3");
+    p.add("c.mp3");
+    TEST_ASSERT_EQUAL_INT(1, p.indexOf("A.mp3"));
+    TEST_ASSERT_EQUAL_INT(2, p.indexOf("c.mp3"));
+    TEST_ASSERT_EQUAL_INT(-1, p.indexOf("a.mp3")); // case-sensitive exact match
+    p.sort();
+    TEST_ASSERT_EQUAL_INT(1, p.indexOf("b.mp3"));
+}
+
 int main(int argc, char **argv) {
     (void)argc;
     (void)argv;
@@ -208,5 +221,6 @@ int main(int argc, char **argv) {
     RUN_TEST(test_shuffle_select);
     RUN_TEST(test_shuffle_single_track);
     RUN_TEST(test_add_while_shuffled);
+    RUN_TEST(test_index_of);
     return UNITY_END();
 }
