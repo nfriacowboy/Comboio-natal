@@ -20,6 +20,9 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
   em streaming, progresso por WebSocket, nginx, Dockerfiles e `docker-compose.yml`.
 - Testes Unity para protocolo, playlist e bandas; testes `node --test` para o relay; documento
   de ligações, preparação do cartão SD e checklist de testes de hardware.
+- Imagens publicadas no GHCR (`comboio-natal-web`, `comboio-natal-relay`) pelo workflow
+  `images` (amd64 + arm64, trivy HIGH/CRITICAL antes do push) e `deploy/` para as correr na
+  máquina de produção, com `relay.env` obrigatório e HTTPS por Tailscale.
 
 ### Security
 

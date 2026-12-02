@@ -127,6 +127,11 @@ Variáveis do `web/relay.env`: `UPLOAD_TOKEN` (token partilhado com o ESP32), `M
 `ESP_TIMEOUT_MS` (30 s por omissão, limite de ligação e inatividade para o ESP32). O
 `web/relay.env` é ignorado pelo git.
 
+Para correr na máquina de produção a partir das imagens publicadas no GHCR (sem construir
+nada e com o `relay.env` obrigatório), siga [deploy/README.md](deploy/README.md): copiar
+`deploy/docker-compose.yml` e `deploy/relay.env.example`, criar o `relay.env`, e
+`docker compose pull && docker compose up -d`.
+
 ## Enviar músicas
 
 O telemóvel nunca muda de rede: a página fala com o relay por HTTPS/Tailscale e o relay fala

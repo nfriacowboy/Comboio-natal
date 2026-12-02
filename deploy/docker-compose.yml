@@ -1,0 +1,64 @@
+name: comboio-natal
+
+# Deploy host: pulls the published images from GHCR (public packages), no build here.
+# HTTPS is provided by Tailscale in front of 127.0.0.1:8098; compose does not run TLS.
+# The relay must reach the ESP32 on the home LAN. See deploy/README.md.
+
+services:
+  web:
+    image: ghcr.io/nfriacowboy/comboio-natal-web:${COMBOIO_TAG:-develop}
+    ports:
+      - "127.0.0.1:8098:8080"
+    depends_on:
+      relay:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/cache/nginx
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    user: "101"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    mem_limit: 128m
+    pids_limit: 128
+
+  relay:
+    image: ghcr.io/nfriacowboy/comboio-natal-relay:${COMBOIO_TAG:-develop}
+    # Required on purpose: copy relay.env.example to relay.env (UPLOAD_TOKEN, MAX_UPLOAD_MB,
+    # ESP_TIMEOUT_MS). Without it, `docker compose config` and `up` fail instead of
+    # starting a relay that cannot authenticate to the ESP32.
+    env_file: ./relay.env
+    environment:
+      PORT: "3000"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    user: "1000:1000"
+    restart: unless-stopped
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/api/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    mem_limit: 192m
+    pids_limit: 128
