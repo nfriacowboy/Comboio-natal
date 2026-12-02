@@ -1,6 +1,10 @@
 # Pinned by tag and digest (resolved with `docker inspect` on 2026-12-01).
 FROM node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a
 
+# Take the alpine security fixes published after the pinned base was built
+# (the images workflow fails on any fixable HIGH or CRITICAL finding).
+RUN apk upgrade --no-cache
+
 ENV NODE_ENV=production
 WORKDIR /app
 
