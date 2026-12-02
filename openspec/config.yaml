@@ -9,7 +9,7 @@ context: |
   Requirements live in docs/requirements/SRS.md with IDs REQ-NNN; architecture in docs/architecture.md and ADRs in
   docs/adr/; threat model in docs/security/. Artifacts reference these instead of repeating them.
   Process: gitflow (feature/<issue>-<slug> from develop, PR to develop), Conventional Commits, tests before code,
-  and the dev_env security gates (devsecops check/scan/sonar-scan) before every pull request.
+  and the dev_env security gates (devsecops check/scan) before every pull request.
   Security and privacy by default: validate input, authorise every request, no secrets in code, minimise personal data.
   Write every artifact in English.
 
@@ -27,7 +27,7 @@ rules:
   tasks:
     - "Order: tests first (one per scenario), then implementation, then docs"
     - "Each task is at most half a day of work"
-    - "The last tasks are always: run devsecops check . ci, devsecops scan ., devsecops sonar-scan . and fix findings"
+    - "The last tasks are always: run devsecops check . ci, devsecops scan ., pio check and fix findings"
 
 operations:
   apply:
