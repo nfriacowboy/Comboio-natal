@@ -9,7 +9,14 @@ ENV NODE_ENV=production
 WORKDIR /app
 
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev && npm cache clean --force
+# The relay runs with node alone. npm, corepack and yarn are only needed for the
+# install above, and their own bundled dependencies carry findings the images
+# workflow fails on, so they are removed from the final filesystem.
+RUN npm ci --omit=dev && npm cache clean --force \
+    && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+       /opt/yarn-* /root/.npm \
+       /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
+       /usr/local/bin/yarn /usr/local/bin/yarnpkg
 
 COPY src ./src
 
