@@ -42,3 +42,12 @@ One opencode session per slice. Each task ends with a commit and a green
 ## Slice 6 — Docs
 6.1 Root `README.md` (Portuguese): what it is, build/flash, SD prep, pairing, hosting,
     upload. `docs/LIGACOES.md` wiring + power warnings from ANALISE. `CHANGELOG`.
+
+## Slice 7 — Published images and deploy
+7.1 Build contexts never contain secrets: `.dockerignore` files exclude `relay.env`,
+    `*.env`, `secrets.h` and `.git`; a check in `.devsecops/checks.sh` fails if a
+    secret file would land inside a build context.
+7.2 `.github/workflows/images.yml` per SPEC (build, trivy scan, push to GHCR).
+7.3 `deploy/docker-compose.yml` (images only, `relay.env` required),
+    `deploy/relay.env.example`, `deploy/README.md` (Portuguese); link from the root
+    README; CHANGELOG entry. Root `docker-compose.yml` (local build) keeps working.
