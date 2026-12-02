@@ -1,3 +1,10 @@
-server/node_modules
+# The image holds code only: no secrets, no VCS data, no local junk.
+# scripts/check-build-context.sh fails when one of these patterns is missing.
+**/relay.env
+**/*.env
+**/.env*
+**/secrets.h
+**/.git
+**/node_modules
 server/test
 **/*.log

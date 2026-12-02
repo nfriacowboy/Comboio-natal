@@ -179,3 +179,27 @@ the relay) bound to `127.0.0.1:8098`; HTTPS is provided by the host's Tailscale
 (`tailscale serve --bg 8098`), documented in the README, not run by compose. Containers
 run as non-root, read-only root filesystem where practical, images pinned by tag. The
 relay must reach the ESP32 on the home LAN.
+
+## Published images and deploy
+- Registry GHCR, public packages: `ghcr.io/nfriacowboy/comboio-natal-web` (nginx +
+  static page, context `web/`, `web/nginx/Dockerfile`) and
+  `ghcr.io/nfriacowboy/comboio-natal-relay` (context `web/server`). Existing
+  Dockerfiles and contexts, not weakened.
+- Images hold code only: no secrets, no `.env` files, no `.git`. Secrets reach the relay
+  at runtime through `env_file: ./relay.env`.
+- `.github/workflows/images.yml`: on push to `develop` and `main`, tags `v*` and
+  `workflow_dispatch`; never on `pull_request`. Top-level `permissions: contents: read`;
+  the publishing job adds `packages: write` only. `runs-on: ubuntu-latest`. Third-party
+  actions pinned by full commit SHA with a version comment (`actions/checkout` >= 7.0.1,
+  SHA-256 repo). Login to ghcr.io with `GITHUB_TOKEN` only, no new secrets. Tags: branch
+  name, `sha-<short>`, and on `v*` the version plus `latest`. OCI labels including
+  `org.opencontainers.image.source=https://github.com/nfriacowboy/Comboio-natal`,
+  revision and licenses. Platforms `linux/amd64` and `linux/arm64`. Each image is
+  scanned with trivy (HIGH,CRITICAL, fails the job) before it is pushed.
+- `deploy/docker-compose.yml`: same hardening as the root compose (read-only, tmpfs,
+  `cap_drop: ALL`, `no-new-privileges`, non-root, healthchecks, limits, web on
+  `127.0.0.1:8098`), `image:` from GHCR with tag `${COMBOIO_TAG:-develop}`, no `build:`,
+  and the relay's `env_file: ./relay.env` required (compose fails if it is missing).
+  The deploy host runs `docker compose pull && docker compose up -d`; HTTPS through
+  `tailscale serve --bg 8098`, documented only. The relay must reach the ESP32 on the
+  home LAN.

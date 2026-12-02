@@ -34,6 +34,10 @@ fi
 if [ -f web/public/index.html ] && [ -f web/nginx/default.conf ] && [ "$MODE" != pre-commit ]; then
   step scripts/csp-hashes.sh --check
 fi
+# Image build contexts: no relay.env / *.env / secrets.h / .git may reach an image (plan 7.1)
+if [ -x scripts/check-build-context.sh ] && [ "$MODE" != pre-commit ]; then
+  step scripts/check-build-context.sh
+fi
 # PHP
 if [ -f composer.json ]; then
   [ -x vendor/bin/pint ] && step vendor/bin/pint --test
