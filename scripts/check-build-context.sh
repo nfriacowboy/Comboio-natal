@@ -6,20 +6,21 @@
 #   2. every real file in the context named relay.env, *.env, .env or secrets.h
 #      must be covered by one of them (*.env.example holds no secret and may stay).
 #
-# Docker's matcher applies, in short: a pattern without a slash matches the file
-# name at any depth, "**/x" matches x at any depth, and every parent directory
-# of the path is tested too. Exit 1 with a clear message on the first context at
-# fault; exit 0 when both contexts are clean.
+# Docker's matcher applies, in short: a pattern is relative to the context root;
+# a leading "**/" makes it match at any depth; a pattern containing a slash is
+# tested against the path and its parent directories; a pattern without a slash
+# matches that name at the context root only. Exit 1 with a clear message on the
+# first context at fault; exit 0 when both contexts are clean.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
-required=(relay.env '*.env' '.env*' '**/secrets.h' .git node_modules test '*.log')
+required_common=('**/relay.env' '**/*.env' '**/.env*' '**/secrets.h' '**/.git' '**/node_modules' '**/*.log')
 contexts=(web web/server)
 fail=0
 
 # covers <path relative to the context> <dockerignore pattern>
 covers() {
-    local rel="$1" pat="$2" base="${1##*/}" dir="$1"
+    local rel="$1" pat="$2" dir="$1"
     case "$pat" in
     '**/'*)
         local tail="${pat#\*\*/}"
@@ -35,7 +36,7 @@ covers() {
         return 1
         ;;
     *)
-        [[ "$base" == $pat ]]
+        [ "$rel" = "$pat" ]
         ;;
     esac
 }
@@ -47,6 +48,13 @@ for ctx in "${contexts[@]}"; do
         fail=1
         continue
     fi
+    required=("${required_common[@]}")
+    # Test code stays out of the images: the relay keeps its root test/ folder,
+    # the web context reaches it as server/test/.
+    case "$ctx" in
+    web) required+=(server/test) ;;
+    web/server) required+=(test) ;;
+    esac
     for pat in "${required[@]}"; do
         if ! grep -Fxq -- "$pat" "$ignore"; then
             echo "check-build-context: $ignore does not exclude '$pat'" >&2
