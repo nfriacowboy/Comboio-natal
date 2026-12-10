@@ -24,7 +24,7 @@ style refactor perf test build ci chore revert security`. The `commit-msg` hook 
 4. **Implement** until they pass. Hooks run on every commit: secret scan, lint, fast tests.
 5. **Verify** before the PR: `devsecops check . ci`, `devsecops scan .`, cppcheck (via `devsecops check . ci`
    must pass, no new security hotspots left unreviewed).
-6. **Pull request** to `develop` using the template; CI (`tests`, `secrets`, `sast`, `dependencies`) must pass;
+6. **Pull request** to `develop` using the template; CI (`tests`, `secrets`, `sast`, `dependencies`, `process`) must pass;
    security-relevant changes get the `security:review-required` label and a security review.
 7. **Release**: `release/X.Y.Z` from `develop`, update `CHANGELOG.md` and version, full scan, PR to `main`, tag
    `vX.Y.Z` after the merge, then merge `main` back into `develop`.
