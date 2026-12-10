@@ -5,6 +5,8 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-10
+
 ### Added
 
 - Firmware ESP32-S3 (PlatformIO, Arduino core 3.3.13, PSRAM): lê MP3 da pasta `/natal` do
