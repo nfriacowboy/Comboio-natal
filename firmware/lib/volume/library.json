@@ -1,0 +1,8 @@
+{
+  "name": "volume",
+  "version": "0.1.0",
+  "description": "Volume curve: user level 0-21 to dB and sample gain (pure C++17)",
+  "build": {
+    "srcDir": "src"
+  }
+}

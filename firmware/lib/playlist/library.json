@@ -1,0 +1,8 @@
+{
+  "name": "playlist",
+  "version": "0.1.0",
+  "description": "Track list with sequential and shuffle navigation (pure C++17)",
+  "build": {
+    "srcDir": "src"
+  }
+}

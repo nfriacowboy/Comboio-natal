@@ -1,0 +1,8 @@
+#!/bin/sh
+# pre-commit: thin shim - the logic lives in dev_env/hooks/pre-commit (shared by every project, updated in one place).
+# Needs the dev_env kit on PATH: ln -s <dev_env>/bin/devsecops ~/.local/bin/devsecops
+if ! command -v devsecops >/dev/null 2>&1; then
+  echo "✗ pre-commit blocked: 'devsecops' (dev_env kit) is not on PATH - see CONTRIBUTING.md" >&2
+  exit 1
+fi
+exec devsecops hook pre-commit "$@"

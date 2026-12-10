@@ -1,0 +1,18 @@
+{
+  "name": "comboio-natal-relay",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Upload relay for the Comboio de Natal ESP32 player",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "busboy": "1.6.0",
+    "ws": "8.23.1"
+  }
+}

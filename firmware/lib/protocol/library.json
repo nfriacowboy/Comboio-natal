@@ -1,0 +1,8 @@
+{
+  "name": "protocol",
+  "version": "0.1.0",
+  "description": "BLE command parser and STATUS/LIST builders (pure C++17)",
+  "build": {
+    "srcDir": "src"
+  }
+}

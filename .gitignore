@@ -1,0 +1,31 @@
+# secrets and local config
+.env
+.env.*
+!.env.example
+# local relay environment (copy web/relay.env.example -> web/relay.env)
+web/relay.env
+# deploy host relay environment (copy deploy/relay.env.example -> deploy/relay.env)
+deploy/relay.env
+# analysis output
+.scannerwork/
+coverage/
+coverage.xml
+*.log
+# Node
+node_modules/
+# OS / editors
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+# PlatformIO / firmware
+.pio/
+.vscode/.browse.c_cpp.db*
+.vscode/c_cpp_properties.json
+.vscode/launch.json
+.vscode/ipch
+compile_commands.json
+# device secrets (Wi-Fi, tokens): keep a committed secrets.h.example instead
+include/secrets.h
+src/secrets.h
+**/secrets.h

@@ -1,0 +1,10 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    target-branch: develop
+    cooldown:
+      default-days: 7   # do not propose versions published less than a week ago (supply-chain safety)
+# Add the project's ecosystems (pip, npm, composer, gomod, cargo, pub, docker) the same way:
+# target-branch: develop and a cooldown block.
